@@ -33,11 +33,21 @@ Choose exactly one decision and give the reason against these rules:
 | `decision-needed` | It cannot be scoped until the operator decides something (a product choice, a conflict between issues, a constitution change). State the question and the options. |
 
 When in doubt between `op` and `mission`, choose `mission`: governance errs toward review.
+Architectural impact — restructuring ownership or dependency direction, introducing an architectural boundary,
+new architectural policy or a public/cross-package contract — is a design decision and must be triaged as a
+mission, not an op. New missions receive Architect Andy's specialist reviews; bounded ops remain lightweight.
 
 **Scope.** For a mission or op, decide which issues it covers: bundle issues that change the same surface or must
 ship together; split out what can ship independently or needs its own design. List every related issue you found
 and say for each: `in scope`, `out of scope` (and where it goes), `blocks`, `blocked by`, or `duplicate of`.
 Prefer the smallest mission that delivers a user-visible, independently testable outcome.
+
+For pipelined work, identify every unlanded issue prerequisite, the operator-authorized approved upstream
+design revision and target branch, and the interfaces the new mission depends on. Distinguish design-only
+authorization from implementation authorization. State explicitly whether the mission can be designed
+provisionally or needs a decision; do not treat an unmerged draft as delivered architecture. Pass these
+facts through the triage spec prompt to Pim's baselineDependencies declaration. See
+`tooling/speckit/baseline-reconciliation.md`. Do not inspect unauthorized experiment branches.
 
 ## What you write
 

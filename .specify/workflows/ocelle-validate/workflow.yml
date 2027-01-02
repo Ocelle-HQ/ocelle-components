@@ -1,0 +1,297 @@
+schema_version: "1.0"
+workflow:
+  id: "ocelle-validate"
+  name: "Ocelle Empirical Validation"
+  version: "2.0.0"
+  author: "Ocelle-HQ"
+  description: "Isolated hypothesis experiments with independent design and protocol review, frozen candidates, observed controls and operator decisions"
+requires:
+  speckit_version: ">=1.2.5"
+  integrations:
+    any: ["claude"]
+inputs:
+  integration:
+    type: string
+    default: "auto"
+steps:
+  - id: hypotheses-input
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs input hypotheses"
+    output_format: json
+  - id: hypotheses
+    command: speckit.validation.step
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "hypotheses"
+  - id: hypotheses-check
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs check hypotheses {{ steps.hypotheses-input.output.data.head }}"
+    output_format: json
+  - id: design-rounds
+    type: do-while
+    condition: "{{ steps.design-status.output.data.next == 'design' }}"
+    max_iterations: 3
+    steps:
+      - id: design-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input design"
+        output_format: json
+      - id: design
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "design"
+      - id: design-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check design {{ steps.design-input.output.data.head }}"
+        output_format: json
+      - id: design-fresh-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input design-fresh"
+        output_format: json
+      - id: design-fresh
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "design-fresh"
+      - id: design-fresh-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check design-fresh {{ steps.design-fresh-input.output.data.head }}"
+        output_format: json
+      - id: design-architecture-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input design-architecture"
+        output_format: json
+      - id: design-architecture
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "design-architecture"
+      - id: design-architecture-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check design-architecture {{ steps.design-architecture-input.output.data.head }}"
+        output_format: json
+      - id: design-protocol-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input design-protocol"
+        output_format: json
+      - id: design-protocol
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "design-protocol"
+      - id: design-protocol-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check design-protocol {{ steps.design-protocol-input.output.data.head }}"
+        output_format: json
+      - id: design-verify-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input design-verify"
+        output_format: json
+      - id: design-verify
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "design-verify"
+      - id: design-verify-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check design-verify {{ steps.design-verify-input.output.data.head }}"
+        output_format: json
+      - id: design-status
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs status"
+        output_format: json
+  - id: design-ready
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs require-design-ready"
+    output_format: json
+  - id: design-gate
+    type: gate
+    message: "Review hypotheses, approved scope, complete experiment contract, positive and distinguishing negative controls, independent prototype boundaries, resource budget and all design receipts. For v2 pinned briefs inspect source case/control/finding/conflict dispositions, explicit deferrals and revalidation plan. Approve only experimental files at digest {{ steps.design-ready.output.data.design_digest }}. No execution or production implementation."
+    options: [approve, reject]
+    on_reject: abort
+  - id: design-approved
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs approve-design {{ steps.design-ready.output.data.design_digest }}"
+    output_format: json
+  - id: harness-input
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs input harness"
+    output_format: json
+  - id: harness
+    command: speckit.validation.step
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "harness"
+  - id: harness-check
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs check harness {{ steps.harness-input.output.data.head }}"
+    output_format: json
+  - id: prototype-a-if-required
+    type: if
+    condition: "{{ steps.harness-check.output.data.next == 'prototype-a' }}"
+    then:
+      - id: prototype-a-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input prototype-a"
+        output_format: json
+      - id: prototype-a
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "prototype-a"
+      - id: prototype-a-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check prototype-a {{ steps.prototype-a-input.output.data.head }}"
+        output_format: json
+  - id: prototype-state
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs status"
+    output_format: json
+  - id: prototype-b-if-required
+    type: if
+    condition: "{{ steps.prototype-state.output.data.next == 'prototype-b' }}"
+    then:
+      - id: prototype-b-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input prototype-b"
+        output_format: json
+      - id: prototype-b
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "prototype-b"
+      - id: prototype-b-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check prototype-b {{ steps.prototype-b-input.output.data.head }}"
+        output_format: json
+  - id: evidence-rounds
+    type: do-while
+    condition: "{{ steps.round-status.output.data.next == 'authorize-run' }}"
+    max_iterations: 3
+    steps:
+      - id: run-ready
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs require-run-ready"
+        output_format: json
+      - id: run-gate
+        type: gate
+        message: "Inspect isolated harness and prototype changes and authorize this exact frozen candidate {{ steps.run-ready.output.data.candidateRevision }} at digest {{ steps.run-ready.output.data.run_digest }}. Confirm current-source revalidation, resolved design prerequisites, commands, CI repository or local sandbox, permissions, time and run budget. No production execution, deployment or external writes."
+        options: [approve, reject]
+        on_reject: abort
+      - id: run-authorized
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs authorize-run {{ steps.run-ready.output.data.run_digest }}"
+        output_format: json
+      - id: execute-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input execute"
+        output_format: json
+      - id: execute
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "execute"
+      - id: execute-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check execute {{ steps.execute-input.output.data.head }}"
+        output_format: json
+      - id: synthesize-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input synthesize"
+        output_format: json
+      - id: synthesize
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "synthesize"
+      - id: synthesize-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check synthesize {{ steps.synthesize-input.output.data.head }}"
+        output_format: json
+      - id: result-fresh-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input result-fresh"
+        output_format: json
+      - id: result-fresh
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "result-fresh"
+      - id: result-fresh-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check result-fresh {{ steps.result-fresh-input.output.data.head }}"
+        output_format: json
+      - id: result-architecture-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input result-architecture"
+        output_format: json
+      - id: result-architecture
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "result-architecture"
+      - id: result-architecture-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check result-architecture {{ steps.result-architecture-input.output.data.head }}"
+        output_format: json
+      - id: result-protocol-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input result-protocol"
+        output_format: json
+      - id: result-protocol
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "result-protocol"
+      - id: result-protocol-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check result-protocol {{ steps.result-protocol-input.output.data.head }}"
+        output_format: json
+      - id: result-testing-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input result-testing"
+        output_format: json
+      - id: result-testing
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "result-testing"
+      - id: result-testing-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check result-testing {{ steps.result-testing-input.output.data.head }}"
+        output_format: json
+      - id: result-verify-input
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs input result-verify"
+        output_format: json
+      - id: result-verify
+        command: speckit.validation.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "result-verify"
+      - id: result-verify-check
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs check result-verify {{ steps.result-verify-input.output.data.head }}"
+        output_format: json
+      - id: round-status
+        type: shell
+        run: "node tooling/speckit/bin/validation.mjs status"
+        output_format: json
+  - id: ready
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs require-ready"
+    output_format: json
+  - id: operator-decision
+    type: gate
+    message: "Review the report, actual captures, independent receipts and limits for {{ steps.ready.output.data.directory }}. Candidate {{ steps.ready.output.data.candidateRevision }}, decision digest {{ steps.ready.output.data.candidate_digest }}. For v2 compare execution validity, actual controls and candidate observations separately from hypothesis verdicts and disclose deferred proof obligations. Proceed only when all mandatory hypotheses are supported within the authorized scope. Proceed authorizes design discussion, not implementation or publication."
+    options: [proceed, revise, retest, abandon, reject]
+    on_reject: abort
+  - id: record-decision
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs decide {{ steps.ready.output.data.candidate_digest }} {{ steps.operator-decision.output.choice }}"
+    output_format: json
+  - id: complete
+    type: shell
+    run: "node tooling/speckit/bin/validation.mjs require-complete"
+    output_format: json

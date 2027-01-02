@@ -27,6 +27,37 @@ specify workflow remove ocelle-story && specify workflow add --dev tooling/speck
 
 Both use the same commands, scripts and record files, so run summaries and the diary compare across them.
 
+**Issue intake:** `/ocelle-issue-writing <request>` ([skill](../../.claude/skills/ocelle-issue-writing/SKILL.md))
+turns an idea or tracker request into a grounded, self-contained issue with explicit scope, dependencies,
+acceptance criteria and verification. It drafts by default; it only creates or edits GitHub issues when
+the operator explicitly requests that action. Issue authorship does not replace triage or authorize execution.
+
+**Research:** `ocelle-research` ([protocol](research-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-research.md)) is a standalone discovery mission, not plan-stage research. In a separate operator-initialized `research/<slug>` worktree, use `specify workflow run ocelle-research` or `/ocelle-research`. V2 adds an independent Timmy methodology challenge before operator approval, preserved source/search/probe captures, evidence-bound alternative and lifecycle matrices, and a final independent Vera reconciliation against current sources and searches. Material or unknown drift stops decisions; adoption requires passing mandatory criteria, supported feasibility and resolved lifecycle obligations for the selected alternative. The human still approves methodology and decides adopt/pilot/defer/decline; mandatory blockers cannot be waived at the review cap. Accepted research can draft an ADR/issue handoff, not publish or enter delivery. Cross-product research belongs in the docs repo once the portable package is installed. V3 adds explicit operator scope/exclusions, required baseline/contrary/prior-art discovery,
+two-sided outcome controls and same-level comparable alternatives with composition review.
+V4 binds individual scope items, executable admission policy before approval, stable previous-round evidence and alternatives, and the generated citation inventory into the research gate; historical v1–v4 dossiers retain their contracts.
+V5 adds exact source/search retrieval provenance, lossless root-cause remediation groups, approved scenario-to-validation-case traceability, and a separate independent digest-bound handoff review before completion. No draft author can approve their own handoff; revisions are append-only and defer/decline still ends with decision only. V6 distinguishes approved observed negative retrieval controls from unavailable content searches; a separate `ocelle-reconcile` workflow records an independently verified, human-approved reconciliation of pinned redundant-channel evidence without changing either historical gate. Existing v1–v5 dossiers remain pinned.
+
+Install/update the standalone research package (source and installed copies are committed):
+
+```bash
+specify extension add --dev tooling/speckit/extensions/research
+specify workflow add --dev tooling/speckit/workflows/ocelle-research
+specify workflow add --dev tooling/speckit/workflows/ocelle-reconcile
+node --test tooling/speckit/test/research.test.mjs
+```
+
+**Research consolidation:** `/ocelle-research-consolidate` ([protocol](consolidation-protocol.md)) combines completed research decisions or separately accepted reconciled evidence into a pinned, structured proposed empirical validation brief. Alice authors; fresh Vera independently checks exact question/scenario coverage, conflicts, uncertainty and discriminating controls once; the human accepts or rejects the reviewed digest. No new research, experiments, ADRs, tracker changes or delivery. Historical research gates remain unchanged.
+
+**Empirical validation:** `ocelle-validate` ([protocol](validation-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-validate.md)) is the standalone bridge between research and delivery design. In an operator-initialized `validation/<slug>` worktree it derives falsifiable hypotheses and experiment contracts, requires independent design and Protocol Peter reviews, records a human design approval, writes an independent harness before optional isolated prototype peers, freezes the exact candidate, requires a fresh human authorization for each bounded evidence round, and independently reviews captured positive/negative controls and actual results. Refuted and inconclusive outcomes are valid; proceeding requires supported mandatory hypotheses. Nothing grants production implementation or publication. Use existing separately authorized CI for heavy execution. The operator chooses proceed/revise/retest/abandon; follow-on delivery retains normal triage and SDD gates.
+
+Install the portable validation package before starting a new mission (controller, protocol, named profiles, source/installed extension and workflow, agent skills):
+
+```bash
+specify extension add --dev tooling/speckit/extensions/validation
+specify workflow add --dev tooling/speckit/workflows/ocelle-validate
+node --test tooling/speckit/test/validation.test.mjs
+```
+
 **Landing:** `/ocelle-land <PR>` (`.claude/skills/ocelle-land/`) is the maintainer pass after a mission or op PR
 is ready, or on a contributor PR: viability triage, bring the branch up to date by merging `main` (never a rebase,
 which would break the red/green evidence SHAs), classify every red check, a fresh `reviewer-renata` landing review
@@ -41,7 +72,7 @@ gate's exit 0; it is skipped when the merged tree has no redaction script or the
 deliverable hygiene, then hand-off. The operator merges.
 
 **Agent profiles:** `triage-tara`, `analyst-anouk` (spec check, analysis), `planner-pim` (spec and squad fixes, op
-setup; never code), `lens-lotte`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
+setup; never code), `lens-lotte`, `architect-andy`, `tester-timmy`, `refuter-rik`, `verifier-vera`, `implementer-ivan`, `reviewer-renata`. Each
 follows the matching command file, so both runners share one procedure. Read-only roles have no Edit tool.
 
 **Enforced outside the model:**
@@ -70,11 +101,11 @@ follows the matching command file, so both runners share one procedure. Read-onl
 | Workflow | Does |
 |---|---|
 | `ocelle-triage` | `triage-tara` decides mission / op / fold / none / decision-needed for the given issues → operator gate (recorded) → a mission runs `ocelle-sdd`; an op is set up under `ops/` and runs `ocelle-implement` |
-| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → analyze (saved as `analysis-report.md`) → gate → `ocelle-implement` |
+| `ocelle-sdd` | specify → `ocelle-spec-check` → plan → `ocelle-plan-squad` → gate → tasks → v2 execution contract → blind Vera review → analyze → independent Andy/Renata/Timmy → Vera reconciliation (up to three passes) → fail-closed ready check → gate → baseline reconciliation → `ocelle-implement` |
 | `ocelle-spec-check` | spec-only check after specify; fixes blocking findings (up to three checks); operator gate |
-| `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until clean (three rounds at most) |
+| `ocelle-plan-squad` | adversarial squad on spec and plan: lenses → refute → forks → fix → verify; fresh-eyes rounds until a round confirms nothing (three rounds at most; no implicit approval at cap) |
 | `ocelle-implement` | for every phase that still needs work, in order: `ocelle-story`; then a final gate |
-| `ocelle-story` | one phase: red → green, then batches of up to three rounds of check → review → fix; after a batch without approval the operator picks more rounds, accept or stop |
+| `ocelle-story` | one phase: red → green, then batches of up to three rounds of independent Timmy contract controls → Andy → check → Renata review → fix; after a batch without approval the operator picks more rounds, accept or stop |
 
 ```bash
 specify workflow run ocelle-triage -i issues="#4"                  # start here: triage, then mission or op
@@ -89,6 +120,31 @@ Each agent step (`claude -p`) is a fresh session, so the reviewer has seen only 
 spec, the plan and the constitution, never the implementer's reasoning. The commands can also be
 run by hand in Claude Code: `/speckit-story-implement 3`, `/speckit-story-review 3`,
 `/speckit-story-fix 3`.
+
+## Remediation impact closure
+
+New missions pin a remediation policy at their first plan round. See [the remediation protocol](remediation-impact.md).
+Every fix pass captures a before inventory, derives affected IDs and connected task/proof owners, checks
+changed and unchanged design artifacts, and requires independent Vera closure of collateral effects before
+convergence. Execution preparation revalidates inherited plan obligations, retains blind review and is
+restricted to task-local changes; unresolved collateral is blocking, not optional deferral. Native and
+interactive workflows use the same checks. Pinned older missions continue on their original workflow.
+
+## Design evidence and execution-plan review (draft workflow increment)
+
+New missions pin implementationTestingReview required. Each phase review round begins with independent contract-derived positive and deliberate negative/error controls from Timmy, before Andy and Renata. His exact candidate-bound receipt and digest are mandatory even at escalation acceptance; existing unmarked missions retain their pinned format. See [Tester Timmy](testing-review.md), [strict evidence collection](design-assurance.md) and [pipelined baseline reconciliation](baseline-reconciliation.md). The design gate can be provisionally approved independently of the implementation admission gate; mandatory evidence never becomes optional.
+
+See [Design contract and review protocol](design-contract.md). A new mission cannot enter implementation via the
+interactive or unattended full SDD flow with missing, malformed, incomplete or stale evidence. The deterministic
+check covers declared task prerequisites, conditions, phase checkpoints and ownership; the fresh reviewer checks
+the semantics and verifies consequential research claims. Technical fixes belong to the agent; changes to an
+approved design require reopening the appropriate operator gate. The source and installed workflow/skill copies
+must stay in step. Existing in-flight missions should finish on their pinned workflow; do not switch formats
+under a live run. Old YAML lens receipts are historical evidence, not valid new-format review inputs.
+
+Local controls: `node --test tooling/speckit/test/design-evidence*.test.mjs`.
+The native Spec Kit runner, Claude-compatible adapter, full repo gates and direct low-level phase entry need
+integration verification before adoption; this candidate does not change required hosted quality gates.
 
 ## The loop for one phase
 
@@ -140,8 +196,8 @@ answers them in `spec.md` or with `/speckit-clarify`.
 
 Per round, under `reviews/plan/round-R/`:
 
-1. **Lenses** (`/speckit-squad-lens`, four fresh sessions in parallel, no commits):
-   `correctness`, `a11y-security`, `testability`, `fresh`. Each writes `lens-<name>.yaml` with
+1. **Lenses** (`/speckit-squad-lens`, five fresh sessions in parallel, including Andy and Timmy, no commits):
+   `correctness`, `a11y-security`, `testability` (Timmy), `fresh`, `architecture` (Andy). Each writes `lens-<name>.yaml` with
    evidence-backed findings and one remedy (a fix) or several (a fork).
 2. **Refute** (`/speckit-squad-refute`): tries to knock every finding down against the artifacts and the
    repository; writes `refute.md` with confirmed / refuted / duplicate and fix / fork; commits the round.
@@ -149,7 +205,7 @@ Per round, under `reviews/plan/round-R/`:
    every fork is decided.
 4. **Fix → verify** (`/speckit-squad-fix`, then `/speckit-squad-verify` in a fresh session), up to three
    passes per batch; after a batch with unresolved findings: more-rounds, accept (recorded) or reject.
-5. Round 1 runs every lens; rounds 2 and 3 run only `fresh`, attacking the fixes. A round that confirms
+5. Round 1 runs every lens; rounds 2 and 3 run `fresh`, `architecture` and `testability`, attacking the fixes. A round that confirms
    nothing ends the squad.
 
 ## Shared test Driver handoff
@@ -388,3 +444,188 @@ project record. A rerun of `ocelle-implement` skips phases that are done and app
 ### Mission design stage commits
 
 For a mission, `/ocelle-run` folds each approved design stage into its own signed-off commit: triage, spec, plan and tasks. Each fold preserves the exact tree, and the corresponding archived pre-fold tip retains the intermediate commits referenced by review records. Phase 1 starts from the folded tasks commit.
+
+
+## Implementation evidence hardening (issue #160, draft)
+
+The new completion gate applies to missions admitted with an `execution-contract.json`; already-started
+legacy missions and bounded ops retain their pinned review format. It must not be used to retrofit approvals
+to a mission that ran without the workflow.
+
+- `units.sh --admit-phase N` refuses to begin a later phase while earlier phases lack completion evidence.
+- `units.sh --require-phase N` checks the recorded phase outcome before folding or advancing.
+- `units.sh --require-all` refuses the feature completeness/landing handoff unless all phases pass.
+  The interactive and unattended runners invoke these checks, as does landing viability.
+- The checker reads committed task inventory, original design, phase base, review and TDD records,
+  and local or CI plants receipts. It compares the reviewed candidate with the next phase base (or
+  current HEAD), excluding feature review records and the generated run summary, so evidence-only
+  commits and content-preserving folds do not invalidate a review. Preserve archive commits per the
+  existing folding policy. A source change after its applicable review requires renewed independent
+  review. A changed approved design needs a new operator-approved design cycle; the checker does
+  not rewrite historic bases to admit the change.
+- A review must substantiate contract fidelity, mutation integrity and required checks separately.
+  The reviewer's status fields are attestations, not a sandbox or independently authenticated
+  signature. The deterministic gate validates their presence and consistency, not their substantive
+  truth. Review source, tests, every new mutation suppression and exact-candidate CI artifacts.
+  Do not declare missed coverage equivalent; do not treat cancelled or failed work as green.
+- For local execution, commit the tested source and tasks before running Plants and use a separate
+  evidence commit. Plants metadata includes source, phase base, exact candidate and exit; a verified
+  successful full CI aggregate may supply the receipt if local execution is blocked. CI evidence
+  requires independent verification; the local checker is offline and does not attest GitHub run
+  conclusions itself. Preserve unsuccessful local receipts.
+- Operator acceptance remains explicit, bound to the reviewed candidate; it cannot substitute for
+  missing/failed mandatory proof. No source or tests are changed by the checker.
+
+Focused native regression tests: `node --test tooling/speckit/test/phase-evidence.test.mjs`.
+The Git-backed fixture exercises committed review evidence, stale code changes and design drift.
+Full Spec Kit native orchestration, the hosted CI suite and folding integration must be tested before
+ratifying the draft. No current mission is changed or pre-answered by these controls.
+
+## Independent review — Reviewer Renata
+
+Both direct profile delegation and the generated story-review command apply the same
+[review checklist](../../.claude/agents/reviewer-renata.md): contract fidelity, independent negative controls,
+architecture and inventory completeness, test strength, mutation equivalence and exact-candidate gate evidence.
+The landing brief has a full integrated review followed by a narrow final delta confirmation after integration,
+folds and hygiene; later source or policy changes invalidate the earlier verdict. Required red, missing, skipped
+or stale checks block handoff. Keep heavy gates on verified GitHub CI when possible; focused local probes are
+for diagnosis, not a substitute for complete required checks.
+
+## Specialist architecture review (draft workflow increment)
+
+[Architect Andy](../../.claude/agents/architect-andy.md) is activated for new full missions through the
+approved triage route; bounded ops and previously pinned missions retain their existing flow. See the
+[review procedure and evidence contract](architecture-review.md). Both runners open an architecture lens
+in the plan squad, gather a separate execution receipt after Vera's blind pass and before reconciliation, and gather an independent
+receipt before every Renata phase review. Architecture blockers participate in existing remediation loops;
+missing/stale records and unresolved architectural decisions cannot be passed by phase acceptance. The
+landing skill asks Andy to review the actual integrated candidate before operator handoff. No new hosted
+CI requirement or production dependency is introduced. Receipts validate structure and content binding,
+not the actual truth or authentication of an agent's claims.
+
+Focused tests: `node --test tooling/speckit/test/{design-evidence,design-evidence-integration,phase-evidence,architecture-evidence,reviewer-contract}.test.mjs`.
+
+## Design assurance and independent regression review (draft workflow increment)
+
+For new full missions, both the interactive and native SDD paths require
+[design assurance](design-assurance.md) before plan approval. Planner Pim uses
+[ocelle-change-impact](../../.claude/skills/ocelle-change-impact/SKILL.md) to inventory eight consumer
+categories, architectural invariants and feasibility assumptions at a pinned base. High-risk empirical
+claims require executable proof; non-passing probes block the final plan check. The approved artifact
+maps every invariant and impact obligation to a real owner task and ordered verification task. Andy
+independently challenges architecture and actual gate contracts, Renata supplies a separate same-round
+regression review, and Vera records a blind semantic proof inventory before either specialist, then reconciles. All receipts are needed for final approval; the existing
+caps and operator decisions still apply. The plan assurance/probe evidence remains pinned during phases.
+An early authorized draft PR enables remote evidence collection; prefer coherent checkpoints and local
+focused checks, without weakening required exact-candidate CI. Existing missions stay on their original
+workflow commit. No production code, gate threshold or hosted status-check policy changes here.
+
+Focused controls:
+`node --test tooling/speckit/test/{design-assurance,design-evidence,design-evidence-integration,phase-evidence,architecture-evidence,reviewer-contract}.test.mjs`.
+These check structure, provenance binding, ordering and non-waivable blockers; they cannot authenticate
+agent claims or hosted CI receipts. Native Spec Kit and adapter integration plus repository CI remain
+adoption criteria.
+
+### Strict design completion (SDD 1.7)
+
+New missions use v2 execution contracts with exact source and destination move writes, requirement-proof
+owners and falsifiable evidence. A plan with confirmed/fixed findings must receive a fresh-eyes round;
+the cap is not approval. The tasks gate requires Vera's immutable blind receipt, then independent specialist
+receipts and reconciliation. All mandatory violations and MEDIUM+ findings block, including analysis;
+optional LOW requires rationale. Only the operator can record a digest-bound deferral of eligible
+non-mandatory medium findings after the remediation cap. See design-contract.md. These structural
+controls cannot prove reviewer honesty or semantic correctness; an independent source review remains essential.
+
+New SDD missions require [discovery inventories and empirical controls](discovery-proof.md) (assurance v3) and [defect-class closure](remediation-impact.md) (policy v2). Existing pinned missions and standalone research keep their prior contracts.
+
+
+### Strengthened test lineage and hosted story TDD
+
+Keep the original tests-only red commits and their ledger. A later *green* test
+strengthening (including mutation-kill tests) is not a new historical red. If the
+final assertion identity differs, do not falsify a fix-red, reset the original red,
+delete tests, or use an exemption. The ordinary runner remains strict. For the
+structured modern replay path only, commit `reviews/phase-N/post-red-lineage.json`:
+
+```json
+{
+  "schema": "ocelle-tdd-lineage/v1",
+  "phase": 2,
+  "base": "<original phase base SHA>",
+  "redCommits": [{"label": "phase", "sha": "<original red SHA>"}],
+  "testFiles": [{"path": "path/to/test.test.ts", "blob": "<candidate Git blob SHA>"}],
+  "mappings": [{"label": "phase", "from": "<exact assertionKey from historical red>",
+    "to": {"project": "project-name", "file": "path/to/test.test.ts", "test": "case name",
+      "source": {"text": "expect(value).toStrictEqual(expected)", "occurrence": 1, "line": 12}},
+    "reason": "explain why this preserves or strengthens the original obligation"}],
+  "additional": []
+}
+```
+
+The runner reports `lineage_inputs` (phase, base, original red ledger and sorted
+selected changed/deleted/collateral test blobs; deleted file blob is null) in hosted
+runs, even when the ordinary replay fails. Use historical `red_commits[].evidence.assertions`
+and current test sources plus replay logs to derive the mappings. The key is the
+JSON-encoded array `[project,file,test,source.text,source.occurrence,helper.file,helper.text,helper.occurrence]`;
+missing elements are null. Each mapping refers to one historical assertion; unmapped
+assertions remain required. Add newly failing assertions under `additional` as
+`{lane, assertion, reason}`, with lane `base`, `scaffold` (if present), or an
+actual `fix-N` label. Each lane still requires exactly its expected assertion
+failures, not arbitrary failure. All original red commits are checked independently;
+HEAD must pass the final tests. Review must establish stronger/equivalent semantics,
+including why assertions no longer observed in a historical lane are still protected.
+This path is **not** a substitute for test-first behavior fixes: real behavior defects
+must still have genuine fix-reds. Historical-helper, causal-fixture and special
+fix-parent-resolution replay cannot be combined with this descriptor; stop if needed.
+
+Timmy independently reviews every mapping, added failure and test blob using
+contract-derived controls (including mutation or isolated negative probes for extra
+assertions not proved by replay); see his profile for the exact
+`tdd-lineage-review.json` schema. Renata checks this evidence, reviews all earlier
+findings and binds the SHA-256 of the exact receipt as `tdd_lineage_digest`.
+The phase gate refuses missing, stale or incomplete lineage evidence.
+
+For environment-sensitive tests, or to avoid heavy local work, use the same-repository
+PR opt-in marker (one marker, replace with the **actual** feature directory and phase):
+
+```html
+<!-- ocelle-story-tdd: specs/076-example 2 -->
+```
+
+The separate **Story TDD** workflow runs on the same hosted Ubuntu image and setup
+as CI. It checks out the exact PR head with full history, executes the focused
+runner for every lane (including all HEAD cases, no CI-only deferral), captures
+the environment/font inventory and logs, and uploads an attempt-specific artifact
+even when replay fails. A failed run is diagnostic only. The original source,
+checks, thresholds and approved test expectations are unchanged. No local font
+guessing or CI-only skip is needed.
+
+After a successful run, in a clean checkout of its exact candidate:
+
+```bash
+node tooling/speckit/bin/story-ci-evidence.mjs import specs/076-example 2 <run-id>
+```
+
+Import queries GitHub's live workflow run, attempt-specific job and artifact;
+verifies exact candidate, successful results, ZIP SHA-256 and report; then writes
+`tdd-ci-receipt.json` and `tdd-check.json`. Inspect the original artifact (logs,
+manifest and font inventory). Commit the generated evidence, not a manually
+edited result. The ordinary tdd-check script validates/reuses a hosted receipt
+rather than rerunning locally. Renata independently verifies the live run and
+artifact and binds the SHA-256 of the imported receipt as `tdd_ci_digest`. The
+phase gate requires these bindings and refuses changed candidate source or phase
+replay inputs. Rerun on a changed candidate; never remap a hosted run's SHA after
+history folding. The folding tool preserves the whole prefix through the latest
+protected TDD candidate, and may fold only the subsequent suffix. This deliberately
+trades some history compression for immutable evidence. Keep prior receipts and local diagnostics as historical evidence,
+not as current approval. Remove the PR marker once the phase is complete to avoid
+extra runs on subsequent pushes. Full CI gates and phase approvals still apply.
+
+Research v7 requires explicitly approved exact baseline and structured, independently challenged
+admission policy (may tighten the default pilot conditions). Read-only status-pinned discovers
+candidate digests; reconcile v2 reports deadline and choices without invalidating accepted historical
+evidence. Consolidation v2 derives legacy scenario lineage and explicit individual
+source-control mappings and separates author/verify/decision digests. Validation v2 can consume
+an accepted brief at an exact pin via init-brief; every source case/control/finding/conflict is
+dispositioned, freshness rechecks planned, and candidate hypothesis verdict distinguished
+from execution validity and control observations. Historical dossiers retain original schemas.

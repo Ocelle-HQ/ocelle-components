@@ -11,7 +11,7 @@
     },
     "ocelle-story": {
       "name": "One Phase: Implement, Review, Fix",
-      "version": "1.1.0",
+      "version": "1.4.0",
       "description": "Implements one tasks.md phase test-first, then runs red/green-checked review and fix rounds in batches of three; after each batch without approval the operator chooses more rounds, accept or stop",
       "source": "tooling/speckit/workflows/ocelle-story",
       "installed_at": "2026-11-02T13:44:16.660651+00:00",
@@ -19,7 +19,7 @@
     },
     "ocelle-implement": {
       "name": "Implement by User Story with Review Rounds",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "description": "Runs the implement, review and fix loop for every tasks.md phase that still needs work, one phase at a time, in tasks.md order",
       "source": "tooling/speckit/workflows/ocelle-implement",
       "installed_at": "2026-11-02T13:52:06.397377+00:00",
@@ -27,7 +27,7 @@
     },
     "ocelle-spec-check": {
       "name": "Spec Check",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Checks spec.md on its own after specify, fixes blocking findings for up to three checks, then asks the operator to approve the spec",
       "source": "tooling/speckit/workflows/ocelle-spec-check",
       "installed_at": "2026-11-02T14:20:59.621007+00:00",
@@ -35,8 +35,8 @@
     },
     "ocelle-plan-squad": {
       "name": "Adversarial Plan Squad",
-      "version": "1.0.0",
-      "description": "Adversarial review of spec and plan after the plan phase: four lenses in parallel, refute, operator forks, fix and verify; then fresh-eyes rounds on the fixes until one confirms nothing (at most three rounds)",
+      "version": "1.6.0",
+      "description": "Pinned discovery populations, empirical gate controls and defect-class remediation with independent closure.",
       "source": "tooling/speckit/workflows/ocelle-plan-squad",
       "installed_at": "2026-11-02T14:21:00.327495+00:00",
       "updated_at": "2026-11-02T14:21:00.327516+00:00"
@@ -51,11 +51,35 @@
     },
     "ocelle-sdd": {
       "name": "Ocelle SDD Cycle with Spec Check, Plan Squad and Story Reviews",
-      "version": "1.3.0",
-      "description": "specify \u2192 spec check \u2192 plan \u2192 adversarial plan squad \u2192 tasks \u2192 analyze, with operator gates, then implementation by user story with review and fix rounds",
+      "version": "1.10.0",
+      "description": "Assurance v3 discovery and controls, defect-class closure, independent execution review and baseline reconciliation.",
       "source": "tooling/speckit/workflows/ocelle-sdd",
       "installed_at": "2026-11-02T15:17:11.575546+00:00",
       "updated_at": "2026-11-02T15:17:11.575569+00:00"
+    },
+    "ocelle-research": {
+      "name": "Ocelle Research",
+      "version": "7.0.0",
+      "description": "Independent research with challenged methodology, captured evidence, alternative and lifecycle assurance, baseline reconciliation and a human decision",
+      "source": "tooling/speckit/workflows/ocelle-research",
+      "installed_at": "2026-12-29T22:25:04.386220+00:00",
+      "updated_at": "2026-12-29T22:25:04.386220+00:00"
+    },
+    "ocelle-validate": {
+      "name": "Ocelle Empirical Validation",
+      "version": "2.0.0",
+      "description": "Isolated hypothesis experiments with independent design and protocol review, frozen candidates, observed controls and operator decisions",
+      "source": "tooling/speckit/workflows/ocelle-validate",
+      "installed_at": "2027-01-01T17:23:39+00:00",
+      "updated_at": "2027-01-01T17:23:39+00:00"
+    },
+    "ocelle-reconcile": {
+      "name": "Ocelle Evidence Reconciliation",
+      "version": "2.0.0",
+      "description": "Narrow read-only reconciliation of reviewed immutable research with a separate operator decision",
+      "source": "tooling/speckit/workflows/ocelle-reconcile",
+      "installed_at": "2027-01-02T12:00:00Z",
+      "updated_at": "2027-01-02T12:00:00Z"
     }
   }
 }

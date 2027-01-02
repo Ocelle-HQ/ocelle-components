@@ -1,0 +1,26 @@
+schema_version: "1.0"
+extension:
+  id: validation
+  name: "Ocelle Empirical Validation"
+  version: "2.0.0"
+  description: "Bounded empirical validation with independent design and results review"
+  author: Ocelle-HQ
+  repository: https://github.com/Ocelle-HQ/ocelle-components
+  license: Apache-2.0
+requires:
+  speckit_version: ">=1.2.5"
+  tools:
+    - name: git
+      required: true
+    - name: node
+      required: true
+provides:
+  commands:
+    - name: speckit.validation.step
+      file: commands/speckit.validation.step.md
+      description: "Perform one bounded Ocelle validation role in a fresh session; add only its approved artifacts"
+tags:
+  - validation
+  - experiments
+  - evidence
+  - workflow

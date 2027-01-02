@@ -14,6 +14,7 @@ const redactor = "tooling/speckit/bin/redact-sandbox-paths.sh";
 const testHelperCompanion = "gates/lib/story-test-overlay.ts";
 const storyFiles = [
   "gates/bin/story-evidence.ts",
+  "gates/lib/story-lineage.ts",
   ...(existsSync(join(repository, testHelperCompanion)) ? [testHelperCompanion] : []),
   "gates/lib/story-cache.ts",
   "gates/lib/story-replay-resolution.ts",

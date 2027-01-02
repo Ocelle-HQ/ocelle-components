@@ -104,7 +104,7 @@ function commit(root: string, message: string): string {
 function copyRunner(root: string): void {
   const paths = [
     "gates/bin/story-evidence.ts",
-    "gates/lib/story-cache.ts",
+    "gates/lib/story-cache.ts", "gates/lib/story-lineage.ts",
     "gates/lib/test-evidence.ts",
     "gates/lib/story-selection.ts",
     "gates/lib/vitest-run.ts",

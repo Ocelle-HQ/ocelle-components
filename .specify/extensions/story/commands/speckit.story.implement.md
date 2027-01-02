@@ -23,7 +23,7 @@ never picks a phase itself.
 1. Run `.specify/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` from the repository
    root and read `FEATURE_DIR`. Read `tasks.md`, `plan.md`, `spec.md`, `.specify/memory/constitution.md` and, if
    present, `data-model.md`, `contracts/`, `research.md` and `quickstart.md`.
-2. Run `.specify/extensions/story/scripts/base.sh <N>` once, before any change. It records the commit this phase
+2. Run `.specify/extensions/squad/scripts/entry.sh` before starting the phase. If no `base.sha` exists, run `.specify/extensions/story/scripts/units.sh --admit-phase <N>` and require exit zero. Then run `.specify/extensions/story/scripts/base.sh <N>` once, before any change. It records the commit this phase
    starts from; the red/green check and the review diff from there.
 3. Find the `## Phase <N>:` section. Its open tasks (`- [ ] T...`) are the work. If it has none, report that and
    stop without a commit. For a user-story phase, read that story in `spec.md` (acceptance scenarios,
@@ -47,10 +47,10 @@ never picks a phase itself.
      or a phase without behaviour: in that case write `FEATURE_DIR/reviews/phase-<N>/tdd-exempt.md` saying
      why no test could fail for it, and skip the red step.
 6. **Green.** Implement the tasks in order, respecting `[P]` markers and file dependencies, keeping to the
-   constitution. Do not weaken, skip, delete or loosen any test written in the red step. If a red test is
+   constitution. Compare actual implementations of validators and dependency/inventory generators against the approved contract; keep semantic resolution consistent across producers and consumers. Never silently relax a rule or declare untested mutations equivalent. Escalate real design conflicts before proceeding. Do not weaken, skip, delete or loosen any test written in the red step. If a red test is
    wrong, replace it with a stricter one and record the reason in the commit body.
 7. Tick each finished task as `- [X]` in `tasks.md`. Leave a task open if it is not finished, and say why.
-8. Run the project's fast checks that exist (typecheck, lint, unit and interaction tests). All tests must pass.
+8. For execution-contract missions, commit the completed tasks and implementation before running checks; record the exact clean candidate SHA. Run the project's fast checks that exist (typecheck, lint, unit and interaction tests). All tests must pass. If a necessary local tool is missing, record the failure and request an authorized CI run against that candidate rather than marking it successful.
 9. **Plants.** If `plants_command` is set in `.specify/extensions/story/story-config.yml`, run
    `<plants_command> -- --affected $(cat FEATURE_DIR/reviews/phase-<N>/base.sha)` and write
    `FEATURE_DIR/reviews/phase-<N>/plants.md` in this form:
@@ -60,14 +60,16 @@ never picks a phase itself.
 
    - base: <sha>
    - command: <the command as run>
+   - source: local
+   - candidate: <tested full commit SHA for execution-contract missions>
    - exit: <code>
 
    (standard output and standard error, verbatim, in one fenced text block)
    ```
 
-   The phase is not done unless the exit is 0. Record "no plant selected" as it is printed, never as "plants
+   The phase is not done unless the exit is 0 (or a reviewer verifies a successful full Plants CI aggregate against the same candidate). Record "no plant selected" as it is printed, never as "plants
    passed". This run is a local aid: CI's Plants check still judges every plant.
-10. Commit, with `plants.md`: `feat(<feature>): phase <N> — <phase title>` with the task ids in the body, signed
+10. Commit remaining evidence, with `plants.md` (for execution-contract missions, this is a separate evidence-only commit after the tested candidate): `feat(<feature>): phase <N> — <phase title>` with the task ids in the body, signed
     off. Do not push.
 
 ## Report

@@ -1,0 +1,28 @@
+# Opt-in exact-candidate focused story evidence, on the same hosted image and setup as CI.
+name: Story TDD
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  story-tdd:
+    name: Story TDD evidence
+    if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- ocelle-story-tdd:')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - id: evidence
+        run: node tooling/speckit/bin/story-ci-evidence.mjs execute
+      - if: always() && steps.evidence.outputs.phase != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: story-tdd-${{ steps.evidence.outputs.phase }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/story-tdd/
+          if-no-files-found: error

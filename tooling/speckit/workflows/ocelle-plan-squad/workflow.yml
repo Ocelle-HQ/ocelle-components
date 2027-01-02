@@ -2,9 +2,9 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-plan-squad"
   name: "Adversarial Plan Squad"
-  version: "1.0.0"
+  version: "1.6.0"
   author: "Ocelle-HQ"
-  description: "Adversarial review of spec and plan after the plan phase: four lenses in parallel, refute, operator forks, fix and verify; then fresh-eyes rounds on the fixes until one confirms nothing (at most three rounds)"
+  description: "Assurance v3 discovery and empirical controls, defect-class remediation and adversarial review after the plan phase: five lenses in parallel (including architecture), refute, operator forks, fix and verify; then fresh-eyes, architecture and Timmy testability rounds on the fixes until one confirms nothing (at most three rounds)"
 
 requires:
   speckit_version: ">=1.2.5"
@@ -17,11 +17,11 @@ inputs:
     default: "auto"
 
 steps:
-  # Round 1 runs every lens; rounds 2 and 3 run fresh eyes on the fixed artifacts. A round that
+  # Round 1 runs every lens; rounds 2 and 3 run fresh eyes, architecture and testability on the fixed artifacts. A round that
   # confirms nothing ends the squad.
   - id: squad-rounds
     type: do-while
-    condition: "{{ steps.round-status.output.data.confirmed > 0 and steps.fix-decision.output.choice != 'accept' }}"
+    condition: "{{ steps.round-complete.output.data.fresh_eyes_required == true }}"
     max_iterations: 3
     steps:
       - id: round
@@ -90,14 +90,29 @@ steps:
                 condition: "{{ steps.verify-status.output.data.unresolved > 0 }}"
                 max_iterations: 3
                 steps:
+                  - id: remediation-start
+                    type: shell
+                    run: "bash tooling/speckit/bin/architecture-check.sh remediation-start plan"
+                    output_format: json
+
                   - id: fix
                     command: speckit.squad.fix
                     integration: "{{ inputs.integration }}"
 
-                  # A fresh session that did not make the fixes judges them.
+                  - id: remediation-candidate
+                    type: shell
+                    run: "bash tooling/speckit/bin/architecture-check.sh remediation-candidate plan"
+                    output_format: json
+
+                  # A fresh session judges the whole collateral impact, not only the original finding.
                   - id: verify
                     command: speckit.squad.verify
                     integration: "{{ inputs.integration }}"
+
+                  - id: verify-scope
+                    type: shell
+                    run: "tooling/speckit/bin/scope-check.sh verify {{ steps.remediation-candidate.output.data.head }}"
+                    output_format: json
 
                   - id: verify-status
                     type: shell
@@ -115,7 +130,7 @@ steps:
                 then:
                   - id: fix-decision
                     type: gate
-                    message: "Squad round {{ steps.batch-status.output.data.round }} still has {{ steps.batch-status.output.data.unresolved }} unresolved findings after verify {{ steps.batch-status.output.data.verify }} ({{ steps.batch-status.output.data.dir }}). more-rounds: three more fix and verify passes. accept: accept the plan as it is (recorded). reject: stop the run."
+                    message: "Squad round {{ steps.batch-status.output.data.round }} still has {{ steps.batch-status.output.data.unresolved }} unresolved findings after verify {{ steps.batch-status.output.data.verify }} ({{ steps.batch-status.output.data.dir }}). more-rounds: three more fix and verify passes. accept: record optional unresolved findings only; mandatory unresolved findings cannot be accepted. reject: stop the run."
                     options: [more-rounds, accept, reject]
                     on_reject: abort
 
@@ -128,9 +143,15 @@ steps:
                         run: ".specify/extensions/squad/scripts/accept.sh"
                         output_format: json
 
+      # Always evaluate current deterministic status, including a clean fix and no gate choice.
+      - id: round-complete
+        type: shell
+        run: ".specify/extensions/squad/scripts/status.sh"
+        output_format: json
+
   - id: final-status
     type: shell
-    run: ".specify/extensions/squad/scripts/status.sh"
+    run: ".specify/extensions/squad/scripts/status.sh --final"
     output_format: json
 
 outputs:

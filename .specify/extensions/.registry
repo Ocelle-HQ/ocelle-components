@@ -51,6 +51,34 @@
       },
       "registered_skills": [],
       "installed_at": "2026-11-02T21:14:17.211092+00:00"
+    },
+    "research": {
+      "version": "7.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:22a0ccee38b087c84cdf2689424079acad185fbaef55ab4fd555517fe77a641b",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.research.step"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-29T22:25:04.386220+00:00"
+    },
+    "validation": {
+      "version": "2.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:63c10b7f3efcba25b680ff747e5d00b70bee00969de61f888e232b4ae4966daf",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.validation.step"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2027-01-01T17:23:39+00:00"
     }
   }
 }

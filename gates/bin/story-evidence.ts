@@ -26,6 +26,7 @@ import type { StoryMode } from "../lib/story-selection.ts";
 import type { TestHelperDeclaration, TestHelperOverlay, TestHelperOverlayIdentity } from "../lib/story-test-overlay.ts";
 import { assertionKey, classifyStoryEvidence, decodeCachedEvidence, decodeStoryObservation, decodeWorkerResult, sameInventory, storyEvidenceKey } from "../lib/test-evidence.ts";
 import type { Assertion, AssertionSource, StoryEvidence, StoryObservation, TestFile } from "../lib/test-evidence.ts";
+import { projectLineage } from "../lib/story-lineage.ts";
 import { testFile, testRun, withVitest } from "../lib/vitest-run.ts";
 
 interface Selection {
@@ -277,7 +278,7 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       if (!path.startsWith(`${root}/`) || !storyFiles.exists(path)) return [];
       return [[file, storyFiles.read(path).split(/\r?\n/)] as const];
     });
-    const evidence = classifyStoryEvidence({
+    const classification = {
       run: tested,
       selected,
       changedTests,
@@ -286,7 +287,14 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
       missingModules: input.missingModules,
       changedLines: input.changedLines,
       sources: Object.fromEntries(sources),
-    });
+    };
+    const evidence = classifyStoryEvidence(classification);
+    if (process.env.OCELLE_STORY_FULL_CI === "1" && evidence.status === "invalid" && input.expected.length > 0) {
+      // Diagnostic only: a second classification of the same observation, not a second execution
+      // or a permissive verdict. It helps construct the exact projection for an independent review.
+      const observed = classifyStoryEvidence({ ...classification, expected: [] });
+      console.log("post-red diagnostic (not a verdict): " + JSON.stringify(observed));
+    }
     return { evidence, selected };
   }, true, ...(input.cacheDir === undefined ? [] : [input.cacheDir]));
   writeJson(outputPath, result);
@@ -926,7 +934,7 @@ export async function runCheck(check: Check, setup: string, tools: CheckTools): 
   const input = check.replay === undefined ? key : storyEvidenceKey({ coldReplay: check.replay.identity, key });
   // Discover the legacy producer's project names and assertion keys before reusing any base receipt.
   const verifyHead = check.selection.causal ?? (check.trackedHead !== undefined);
-  const reusable = check.replay === undefined && !verifyHead && ordinaryCache && (legacy === undefined || check.mode === "base");
+  const reusable = process.env.OCELLE_STORY_FULL_CI !== "1" && check.replay === undefined && !verifyHead && ordinaryCache && (legacy === undefined || check.mode === "base");
   const worktreeGit = check.replay?.git ?? git;
   const cache = join(root, "reports/story-evidence", `${input}.json`);
   try {
@@ -1796,7 +1804,8 @@ async function checkReplayPhase(
     const committed = comparisons.get(label)?.causal.fixtures.map(({ path }) => path);
     if (!isDeepStrictEqual(new Set(committed), new Set(declared))) problems.push(`shared fixture declaration differs for ${label}`);
   }
-  let headSelection: Selection = ciOnly.length === 0 ? finalSelection : { ...finalSelection, ciOnly };
+  const fullCI = process.env.OCELLE_STORY_FULL_CI === "1";
+  let headSelection: Selection = ciOnly.length === 0 || fullCI ? finalSelection : { ...finalSelection, ciOnly };
   if (comparisons.size > 0) {
     const final = trackedTree(git, current);
     for (const { causal } of comparisons.values()) {
@@ -1806,7 +1815,27 @@ async function checkReplayPhase(
     headSelection = { ...headSelection, causal: true,
       extra: [...new Set([...finalSelection.extra, ...consumers.map(({ file }) => file)])] };
   }
-  const expected = [...discovered.values()];
+  const lineageFile = join(dir, "post-red-lineage.json");
+  const lineagePath = relative(tools.root, lineageFile);
+  const lineageText = tools.exists(lineageFile) ? tools.read(lineageFile) : undefined;
+  let lineage: ReturnType<typeof projectLineage> | undefined;
+  let lineageInputs: { phase: number; base: string; redCommits: {label: string;sha: string}[]; testFiles: {path:string;blob:string|null}[] } | undefined;
+  if (lineageText !== undefined || fullCI) {
+    const tree = trackedTree(git, current);
+    const testFiles = [...new Set([...finalSelection.changed,...finalSelection.deleted,...finalSelection.extra])].sort()
+      .map(path => ({path,blob:tree.get(path)?.oid ?? null}));
+    lineageInputs = {phase:Number(phase),base,redCommits:reds.map(({label,sha}) => ({label,sha})),testFiles};
+    if (lineageText !== undefined) {
+      if (helpers !== undefined || comparisons.size > 0 || replay !== undefined || phaseScope.shared.size > 0) {
+        throw new Error("post-red lineage cannot be combined with historical helper, causal fixture or fix-resolution replay");
+      }
+      if (problems.length > 0 || reds.some(r => r.exit_code !== 1)) throw new Error("post-red lineage requires every historical red to verify");
+      if (git(["show", current + ":" + lineagePath]) !== lineageText) throw new Error("post-red lineage must be committed exactly at the candidate");
+      lineage = projectLineage(JSON.parse(lineageText), {...lineageInputs,
+        reds:reds.map(({label,sha,evidence}) => ({label,sha,assertions:evidence.assertions})),scaffold:scaffold !== undefined});
+    }
+  }
+  const expected = lineage?.head ?? [...discovered.values()];
   const missingModules = replayScaffold === undefined ? [] : trackedDiff(git, replayBase, replayScaffold, "A");
   const settled = async (
     kind: Check["mode"], tested: string, name: string, assertions: readonly Assertion[], redLabel?: string,
@@ -1848,13 +1877,13 @@ async function checkReplayPhase(
     return result;
   };
   const initialAssertions = phaseAssertions.length > 0 ? phaseAssertions : expected;
-  const onBase = await settled("base", replayBase, "check-final-tests-on-base.log", initialAssertions, "phase");
-  const onScaffold = replayScaffold === undefined ? undefined : await settled("scaffold", replayScaffold, "check-final-tests-on-scaffold.log", initialAssertions);
+  const onBase = await settled("base", replayBase, "check-final-tests-on-base.log", lineage?.byLane.base ?? initialAssertions, "phase");
+  const onScaffold = replayScaffold === undefined ? undefined : await settled("scaffold", replayScaffold, "check-final-tests-on-scaffold.log", lineage?.byLane.scaffold ?? initialAssertions);
   const fixes = [];
   for (const proof of fixProofs) {
     const resolved = replayResolutions?.find(({ label }) => label === proof.label);
     const tested = resolved?.snapshot ?? replayRevision(git, proof.base, upstream);
-    const result = await settled("fix", tested, `check-final-tests-on-${proof.label}-base.log`, proof.expected, proof.label, resolved?.replacements);
+    const result = await settled("fix", tested, `check-final-tests-on-${proof.label}-base.log`, lineage?.byLane[proof.label] ?? proof.expected, proof.label, resolved?.replacements);
     if (expectedStatus(result) !== 1) problems.push(`final tests on ${proof.label} base: ${result.evidence.problem ?? "no failing assertion"}`);
     fixes.push({ label: proof.label, base: proof.base, ...result });
   }
@@ -1873,7 +1902,11 @@ async function checkReplayPhase(
     phase, status: problems.length === 0 ? "pass" : "fail", base, head: current, red_commits: reds,
     ...(upstream === undefined ? {} : { replay_upstream: upstream, replay_base: replayBase }),
     ...(replay === undefined ? {} : { replayResolutions, replayProvenance: replay.provenance }),
-    ...(ciOnly.length === 0 ? {} : { deferred_ci: ciOnly.map(collateralTestIdentity) }),
+    ...(ciOnly.length === 0 || fullCI ? {} : { deferred_ci: ciOnly.map(collateralTestIdentity) }),
+    ...(lineageInputs === undefined ? {} : { lineage_inputs: lineageInputs }),
+    ...(lineage === undefined || lineageText === undefined ? {} : { post_red_lineage: {
+      digest: digest(Buffer.from(lineageText)), reviewIds: lineage.reviewIds,
+    } }),
     final_tests_on_base_exit: baseExit, final_tests_on_scaffold_exit: scaffoldExit, head_exit: headExit, problems,
     focused: { base: onBase, scaffold: onScaffold, head: atHead, fixes },
   }, out);

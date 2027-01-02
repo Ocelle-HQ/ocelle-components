@@ -46,6 +46,28 @@ old_head=$(git rev-parse HEAD)
 base=$(git rev-parse "$base^{commit}")
 git merge-base --is-ancestor "$base" "$old_head" || die "pr-base is not an ancestor of HEAD"
 [[ -z "$(git rev-list --merges "$base..$old_head")" ]] || die "history has merge commits; fold before merging main"
+# Hosted receipts and explicitly reviewed lineage name immutable candidate and red
+# commits. Protect the entire prefix through the latest such candidate. Only fold
+# the evidence-only suffix; never rewrite or re-anchor hosted provenance.
+protected=""
+if [[ -z "$design_stage" ]]; then
+  for dir in "$feature"/reviews/phase-*; do
+    [[ -d "$dir" ]] || continue
+    [[ -f "$dir/post-red-lineage.json" || -f "$dir/tdd-ci-receipt.json" ]] || continue
+    candidate=$(node -e 'const t=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(t.status!=="pass" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(t.head))process.exit(2); console.log(t.head)' "$dir/tdd-check.json") || die "protected TDD candidate missing or invalid"
+    git merge-base --is-ancestor "$candidate" "$old_head" || die "protected TDD candidate is not in HEAD"
+    if git merge-base --is-ancestor "$base" "$candidate"; then
+      base=$candidate
+      protected=$candidate
+    fi
+  done
+fi
+if [[ -n "$protected" && $(git rev-list --count "$base..$old_head") -le 1 ]]; then
+  count=$(git rev-list --count "$base..$old_head")
+  printf '{"ok":true,"old_head":"%s","new_head":"%s","commits_before":%d,"commits_after":%d,"protected_tdd_prefix":"%s","problems":[]}\n' "$old_head" "$old_head" "$count" "$count" "$protected"
+  exit 0
+fi
+
 sign=(); [[ "$(git config --bool commit.gpgsign || true)" == true ]] && sign=(-S)
 # Never rewrite main's commits: refuse a range that holds a commit reachable from origin/main or main (no fetch).
 mains=(); for r in refs/remotes/origin/main refs/heads/main; do git rev-parse -q --verify "$r^{commit}" >/dev/null && mains+=("$r"); done
