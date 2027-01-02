@@ -14,6 +14,38 @@
       "blob": "77931759fdd392ff3fca96ffe66ae17839c1bbc8"
     },
     {
+      "path": "gates/test/config-copies.test.ts",
+      "blob": "b926f395bbfa8e63ea57b07cc11e90f70400a631"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/appended/.specify/extensions/story/story-config.yml",
+      "blob": "bf68dc55e413a73a27722e5e7f2785f19495bb84"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/appended/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "68b188b795dc4f79c4c394aafa2fc672dc8c32ba"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/differ/.specify/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/differ/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "16c8638c9db74e511c12f8d129dc9ba273e11edb"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/equal/.specify/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/equal/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/no-pathspec/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
       "path": "gates/test/integration/story-legacy-replay.test.ts",
       "blob": "f643b295376777aeb030acd075753dea75b5227d"
     },
@@ -43,7 +75,7 @@
     },
     {
       "path": "packages/elements/test/node/flatten.test.ts",
-      "blob": "16a1182abcd6d74ff82172f3a9fc3dc02b88e4f8"
+      "blob": "55c3e082aba1fcbab7426e3618713590a14f20d3"
     }
   ],
   "mappings": [
@@ -207,7 +239,7 @@
         "source": {
           "text": "expect(readFileSync(mapPath, \"utf8\")).toEqual(JSON.stringify({ ...map, sources: [\"../src/components/atoms/alpha/ocelle-alpha.ts\"] }));",
           "occurrence": 1,
-          "line": 734
+          "line": 741
         }
       },
       "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
@@ -222,7 +254,7 @@
         "source": {
           "text": "}).toThrow(/no staged module/);",
           "occurrence": 1,
-          "line": 749
+          "line": 756
         }
       },
       "reason": "Post-red mutation-kill strengthening reformatted this assertion (multi-line expect); the obligation it proves is identical (same call, same matcher intent) and the replayed failure fails for the same reason as the historical red."
@@ -237,7 +269,7 @@
         "source": {
           "text": "expect(main([], { packageDir: dir, stagingDir: staging })).toBe(0);",
           "occurrence": 1,
-          "line": 807
+          "line": 814
         }
       },
       "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
@@ -447,9 +479,9 @@
         "file": "packages/elements/test/node/flatten.test.ts",
         "test": "flattenForBuild > replaces every occurrence of a recorded fragment identifier (twice-identifier shape)",
         "source": {
-          "text": "expect(stagedText(staging, \"src/ocelle-twice.ts\")).toEqual(TWICE_BASELINE);",
+          "text": "expect(staged).toEqual(TWICE_BASELINE);",
           "occurrence": 1,
-          "line": 694
+          "line": 700
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -463,7 +495,7 @@
         "source": {
           "text": "expect(stagedOf(result).sort()).toEqual([\"src/x.ts.ts\"]);",
           "occurrence": 1,
-          "line": 701
+          "line": 707
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -475,9 +507,9 @@
         "file": "packages/elements/test/node/flatten.test.ts",
         "test": "flattenForBuild > restages into an existing staging directory, replacing its previous contents",
         "source": {
-          "text": "writeFileSync(join(staging, \"src/stray.ts\"), \"export const stray = 1;\\n\");",
+          "text": "expect(walkTs(staging)).toEqual([\"src/browser.ts\", \"src/control.ts\", \"src/index.ts\", \"src/ocelle-alpha.ts\"]);",
           "occurrence": 1,
-          "line": 709
+          "line": 718
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -491,7 +523,7 @@
         "source": {
           "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/is not unique/);",
           "occurrence": 1,
-          "line": 719
+          "line": 726
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -505,7 +537,7 @@
         "source": {
           "text": "expect(readFileSync(join(dist, \"ocelle-alpha.js.map\"), \"utf8\")).toEqual(",
           "occurrence": 1,
-          "line": 760
+          "line": 767
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -519,7 +551,7 @@
         "source": {
           "text": "expect(readFileSync(join(dist, \"ocelle-alpha.js.map\"), \"utf8\")).toEqual(",
           "occurrence": 1,
-          "line": 775
+          "line": 782
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -533,7 +565,7 @@
         "source": {
           "text": "}).toThrow(/not a source map with sources/);",
           "occurrence": 1,
-          "line": 793
+          "line": 800
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -547,7 +579,7 @@
         "source": {
           "text": "expect(main([\"--fixup-maps\"], { packageDir: dir, stagingDir: staging, distDir: dist })).toBe(0);",
           "occurrence": 1,
-          "line": 826
+          "line": 833
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -561,7 +593,7 @@
         "source": {
           "text": "expect(main([\"--staging-dir\", staging], { packageDir: dir })).toBe(0);",
           "occurrence": 1,
-          "line": 835
+          "line": 842
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -575,7 +607,7 @@
         "source": {
           "text": "expect(writes.join(\"\")).toContain(\"--staging-dir requires a path\");",
           "occurrence": 1,
-          "line": 849
+          "line": 856
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -589,7 +621,7 @@
         "source": {
           "text": "expect(writes.join(\"\")).toContain(\"unknown argument --bogus\");",
           "occurrence": 1,
-          "line": 862
+          "line": 869
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -603,7 +635,7 @@
         "source": {
           "text": "expect(code).toBe(1);",
           "occurrence": 1,
-          "line": 877
+          "line": 884
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
@@ -617,7 +649,7 @@
         "source": {
           "text": "expect(code).toBe(0);",
           "occurrence": 1,
-          "line": 893
+          "line": 900
         }
       },
       "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
