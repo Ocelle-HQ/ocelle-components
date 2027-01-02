@@ -40,3 +40,9 @@ Run the two specialist sessions sequentially. If independent sessions are
 unavailable, stop rather than impersonating them. No research searches, new
 experiments, CI dispatches, ADRs, tracker changes, delivery, merge or publication.
 Push only this new docs branch on explicit operator authorization.
+
+For new v2 ledgers use exact operator baseline approval and `legacy-scenarios <slug> <SHA>`
+before init, compare inventory to all historical reports; no incidental ID matches or silent
+parser misses. Use the complete source-control coverage inventory and stage-suffixed digest
+fields (the literal input_digest is still the role receipt binding). Require independent
+review of each control and summary; missing controls and overclaims are blocking, not notes.

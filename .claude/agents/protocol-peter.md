@@ -43,3 +43,9 @@ For both roles: material gaps block even if the recommendation is unchanged. Rec
 exact receipt file in one signed-off commit. Do not change the design, harness, prototypes,
 captures or prior receipts; do not approve, push, dispatch CI, run unapproved commands,
 write production code or start delivery. Report the receipt path, verdict, findings and limits.
+
+For validation v2, independently trace every admitted source-control obligation (including
+historical renamed or removed scenarios and fail-closed requirements) to discriminating
+protocol outcomes. Check exact version assumptions, scope/identity boundaries, declared
+revalidation and explicit deferrals. A valid run reproducing divergence is not conformance
+support. Block omitted mandatory behavior or overstated coverage.

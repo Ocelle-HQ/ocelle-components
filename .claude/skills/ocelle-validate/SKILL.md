@@ -46,3 +46,10 @@ For each status.next:
   observed limits and evidence round count. No publication, implementation, issue or PR.
 
 No workflow automatically enters research, SpecKit design, implementation or landing.
+
+For v2 pinned brief use operator-run `init-brief` with exact accepted consolidation slug,
+revision, reviewed digest and --baseline. Show all source cases, controls, review findings,
+conflicts, deferrals and revalidation plan before design admission; no implementation or
+empirical execution before separate gates. Show execution and control verdicts separately
+from hypothesis verdicts at results review, even for refuted hypotheses. Proceed covers
+only the authorized experiment scope and cannot waive deferred requirements.

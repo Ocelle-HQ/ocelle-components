@@ -59,3 +59,8 @@ flowchart TD
   F --> G[Original gate remains blocked; separate authorization for next validation]
 ```
 Existing research manifests remain unchanged.
+
+V7: exact operator-approved installed baseline, status-pinned discovery, independently
+challenged structured admission policy; contradictions block methodology approval. Reconcile
+v2 exposes deadline and choice semantics. Consolidation v2 derives legacy scenario and
+individual control inventory without rewriting historical ledgers.

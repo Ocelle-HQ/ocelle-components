@@ -75,3 +75,12 @@ to personally run reconcile-decide <reviewed_digest> accept|reject. Do not call 
 Only if status.next=complete run reconcile-require-complete and report the separate receipt.
 If proof does not qualify or has expired, stop; use a new narrow research mission if authorized.
 Do not pull new workflow machinery into an existing research branch or change any prior receipt.
+
+For v7 new research use a human-approved exact workflow-installed baseline via --baseline.
+Inspect the structured admission policy at the methodology gate; it can tighten, never
+weaken defaults. Timmy must cover admission-policy and all policyAlignment rows. On
+contradiction stop for revised numbered methodology; no prose exception. Use status-pinned
+to obtain immutable candidate digests without switching or updating historical branches.
+Reconcile-status now distinguishes admission deadline/remaining time, native decline (record
+reject) vs reject (abort), and valid historical acceptance; expired source freshness requires
+new validation rechecks, not retroactive erasure of accepted evidence.

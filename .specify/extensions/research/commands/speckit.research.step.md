@@ -38,3 +38,5 @@ unexpected failures are unavailable, never evidence of missing content. For reco
 use a fresh Vera session in the new reconciliation worktree only, inspect both immutable pinned
 dossiers and derived proof inventory, re-observe only the failed scoped retrievals and write
 only reconciliation-review.json. Do not initialize, decide, update pinned missions or implement.
+
+For v7 methodology-challenge, check policyAlignment and the admission-policy inventory; never treat a contradictory approved methodology as eligible. Use status-pinned for read-only provenance and reconcile-status deadline/choice mapping.

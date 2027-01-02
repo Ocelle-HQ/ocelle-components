@@ -2,7 +2,7 @@ schema_version: "1.0"
 extension:
   id: validation
   name: "Ocelle Empirical Validation"
-  version: "1.0.0"
+  version: "2.0.0"
   description: "Bounded empirical validation with independent design and results review"
   author: Ocelle-HQ
   repository: https://github.com/Ocelle-HQ/ocelle-components

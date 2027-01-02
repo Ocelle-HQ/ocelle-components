@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory, validateMethodV5, validateStreamV5, validateEvidenceV5, validateBlockerGroups, validateHandoffReview, validateMethodV6, validateRetrievalControls, validateConsolidationDraft } from '../bin/research.mjs';
+import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory, validateMethodV5, validateStreamV5, validateEvidenceV5, validateBlockerGroups, validateHandoffReview, validateMethodV6, validateRetrievalControls, validateConsolidationDraft, validateMethodV7, parseLegacyScenarios, acceptedConsolidation, validateConsolidationReview } from '../bin/research.mjs';
+
+import {run as runValidation} from '../bin/validation.mjs';
 
 const make=()=>{
   const cwd=realpathSync(mkdtempSync(join(tmpdir(),'ocelle-research-test-')));
@@ -80,14 +82,14 @@ test('stale methodology, candidate, missing review and wrong role fail closed',(
 test('wrong branch, dirty state, historical out-of-scope edit and role extra file rejected',()=>{
   const f=make();try{
     f.git('switch','main');assert.throws(()=>f.r('init','question'),/dedicated/);
-    f.git('switch','research/fixture');f.r('init','question');
+    f.git('switch','research/fixture');f.r('init','question','--baseline',f.git('rev-parse','HEAD'));
     writeFileSync(join(f.cwd,'production.ts'),'modified');
     assert.throws(()=>f.r('status'),/dirty/);
     f.git('add','production.ts');f.git('commit','-sm','out of scope');
     f.commit({'production.ts':'existing'});assert.throws(()=>f.r('status'),/out-of-mission/);
   }finally{f.close();}
   const g=make();try{
-    g.r('init','question');const i=g.r('input','scope');
+    g.r('init','question','--baseline',g.git('rev-parse','HEAD'));const i=g.r('input','scope');
     g.commit({[i.files[0]]:{schema:'ocelle-research-brief/v1',role:'scope',input_digest:i.input_digest,decision:'d',scope:'s',nonGoals:'n',constraints:'c',questions:[{id:'Q-001',question:'x'}],scopeItems:[{id:'SCOPE-001',request:'x',disposition:'included',reason:'requested',questions:['Q-001']}]},'knowledge/research/fixture/unexpected.md':'x'});
     assert.throws(()=>g.r('check','scope',i.head),/unexpected/);
   }finally{g.close();}
@@ -128,12 +130,12 @@ test('native wiring and source/installed/generated parity, no delivery dispatch'
   assert.ok(source.indexOf('require-ready')<source.indexOf('id: operator-decision'));
   assert.ok(source.indexOf('id: methodology-gate')<source.indexOf('approve-methodology'));
   assert.ok(!source.includes('workflow: "ocelle-sdd"')&&!source.includes('workflow: "ocelle-implement"'));
-  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'6.0.0');
+  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'7.0.0');
   assert.ok(source.includes("steps.methodology-check.output.data.next == 'methodology-challenge'"));
   assert.ok(!source.includes('output.data.version == 2'));
   assert.ok(source.includes("steps.handoff-check.output.data.next == 'handoff-verify'"));
   assert.ok(source.indexOf('check handoff-verify')<source.indexOf('require-complete'));
-  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'6.0.0');
+  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'7.0.0');
   assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.manifest_hash,'sha256:'+createHash('sha256').update(file('tooling/speckit/extensions/research/extension.yml')).digest('hex'));
   assert.deepEqual(JSON.parse(file('.specify/extensions/.registry')).extensions.research.registered_commands.claude,['speckit.research.step']);
 });
@@ -515,7 +517,7 @@ test('v6 repeat of exact approved negative control passes; unexpected error, dri
 });
 test('v6 full mission reaches decision with reproduced negative control while keeping ordinary source proof',()=>{
  const f=make();try{
-   assert.equal(f.r('init','Research negative access control, not private content absence').version,6);
+   f.commit({'knowledge/research/fixture/mission.json':{schema:'ocelle-research-mission/v6',branch:'research/fixture',slug:'fixture',base:f.git('rev-parse','HEAD'),question:'Research negative access control, not private content absence'}});assert.equal(f.r('status').version,6);
    f.role('scope',scopeV4);f.role('methodology',method6());const m=f.role('methodology-challenge',challenge6());
    assert.deepEqual(m.retrieval_controls.map(x=>x.id),['CTRL-001']);f.r('approve-methodology',m.method_digest);f.r('begin-round');
    const streams=streams6(),e=evidence5(streams);e.claims[0].searches=['A-SEARCH-004','A-SEARCH-001'];
@@ -564,22 +566,24 @@ test('formal reconciliation reads historical v3/v4 commits at exact pins, record
    const base=f.git('rev-parse','main'),original=pinnedBlocked(f,'original',base),corroborating=pinnedBlocked(f,'corroborating',base,true);
    const pinHead=f.git('rev-parse','research/original');
    f.git('switch','-qc','research/reconciliation',base);
-   assert.throws(()=>f.r('reconcile-init',...pinArgs({...original,candidateDigest:'0'.repeat(64)},corroborating)),/digest mismatch/);
-   const s=f.r('reconcile-init',...pinArgs(original,corroborating));assert.equal(s.next,'reconcile-verify');assert.equal(s.original_gate,'freshness-blocked');
+   assert.throws(()=>f.r('reconcile-init',...pinArgs({...original,candidateDigest:'0'.repeat(64)},corroborating),'--baseline',f.git('rev-parse','HEAD')),/digest mismatch/);
+   const s=f.r('reconcile-init',...pinArgs(original,corroborating),'--baseline',f.git('rev-parse','HEAD'));assert.equal(s.next,'reconcile-verify');assert.equal(s.original_gate,'freshness-blocked');
    assert.equal(s.proofs[0].sha256,sha256('existing'));assert.equal(s.rechecks.length,3);assert.throws(()=>f.r('reconcile-require-reviewed'),/not complete/);assert.throws(()=>f.r('reconcile-decide','0'.repeat(64),'accept'),/reviewed digest/);
    const verified=reviewReconciliation(f);assert.equal(verified.next,'reconcile-decision');assert.equal(verified.acceptable,true);assert.equal(f.r('reconcile-require-reviewed').reviewed_digest,verified.reviewed_digest);
    assert.throws(()=>f.r('reconcile-decide','0'.repeat(64),'accept'),/reviewed digest/);
    const accepted=f.r('reconcile-decide',verified.reviewed_digest,'accept');assert.equal(accepted.choice,'accept');assert.equal(accepted.original_gate,'freshness-blocked');
    assert.equal(f.r('reconcile-require-complete').recommendation,'adopt');
+   const realNow=Date.now;try{Date.now=()=>accepted.expires+1000;const past=f.r('reconcile-status');assert.equal(past.historical_acceptance_valid,true);assert.equal(past.admission_expired,true);assert.equal(past.revalidation_required_before_validation,true);}finally{Date.now=realNow;}
+   assert.equal(f.r('status-pinned','original',original.revision).candidate_digest,original.candidateDigest);
    assert.equal(f.git('rev-parse','research/original'),pinHead);assert.equal(f.git('rev-parse','research/corroborating'),corroborating.revision);
    assert.deepEqual(f.git('diff','--name-only',base,'HEAD').split('\n'),[
      'knowledge/research/reconciliation/reconciliation-decision.json','knowledge/research/reconciliation/reconciliation-review.json','knowledge/research/reconciliation/reconciliation.json']);
    f.git('switch','research/original');assert.equal(f.r('status').next,'freshness-blocked');assert.throws(()=>f.r('require-ready'),/not ready/);
-   f.git('switch','-qc','research/reject-unsupported',base);f.r('reconcile-init',...pinArgs(original,corroborating));
+   f.git('switch','-qc','research/reject-unsupported',base);f.r('reconcile-init',...pinArgs(original,corroborating),'--baseline',f.git('rev-parse','HEAD'));
    const negative=reviewReconciliation(f,r=>{r.recommendationUnchanged=false;r.proofs[0].noUniqueEvidence=false;r.findings=[{id:'RECON-001',severity:'blocking',target:'criteria-and-policy',finding:'Changed requirement',evidence:'comparison',remedy:'New targeted research'}];});
    assert.equal(negative.acceptable,false);assert.throws(()=>f.r('reconcile-decide',negative.reviewed_digest,'accept'),/unresolved/);
    assert.equal(f.r('reconcile-decide',negative.reviewed_digest,'reject').choice,'reject');
-   f.git('switch','-qc','research/missing-recheck',base);f.r('reconcile-init',...pinArgs(original,corroborating));
+   f.git('switch','-qc','research/missing-recheck',base);f.r('reconcile-init',...pinArgs(original,corroborating),'--baseline',f.git('rev-parse','HEAD'));
    assert.throws(()=>reviewReconciliation(f,r=>r.rechecks.pop()),/reproduced failure inventory/);
  }finally{f.close();}
 });
@@ -588,7 +592,7 @@ test('reconciliation cannot waive material/source freshness drift',()=>{
    f.git('remote','add','origin','https://github.com/x/y.git');
    const base=f.git('rev-parse','main'),original=pinnedBlocked(f,'original',base,false,true),corroborating=pinnedBlocked(f,'corroborating',base,true);
    f.git('switch','-qc','research/reconciliation',base);
-   assert.throws(()=>f.r('reconcile-init',...pinArgs(original,corroborating)),/material drift, missing source/);
+   assert.throws(()=>f.r('reconcile-init',...pinArgs(original,corroborating),'--baseline',f.git('rev-parse','HEAD')),/material drift, missing source/);
  }finally{f.close();}
 });
 
@@ -600,68 +604,87 @@ test('native reconciliation wiring keeps an independent receipt and separate hum
  assert.ok(source.indexOf('id: reconciliation-gate')<source.indexOf('reconcile-decide'));
  assert.ok(source.includes('reconcile-require-complete')&&!source.includes('ocelle-implement'));
  assert.ok(file('.claude/skills/speckit-research-step/SKILL.md').includes('reconcile-input'));
- assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-reconcile'].version,'1.0.0');
+ assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-reconcile'].version,'2.0.0');
 });
 
 function pinnedAccepted(f,slug,base){
  f.git('switch','-qc','research/'+slug,base);
  f.commit({['knowledge/research/'+slug+'/mission.json']:{schema:'ocelle-research-mission/v4',branch:'research/'+slug,slug,base,question:'Independent related research'}});
  f.role('scope',scopeV4);f.role('methodology',method4());const method=f.role('methodology-challenge',challenge4());f.r('approve-methodology',method.method_digest);f.r('begin-round');
- const streams=streams4(),e=evidence4(streams); e.claims[0].searches=['A-SEARCH-001'];round5(f,streams,e,[],{fresh:[blocker]},[],'# Report\nT1 sealing; T2 streaming');
+ const streams=streams4(),e=evidence4(streams); e.claims[0].searches=['A-SEARCH-001'];round5(f,streams,e,[],{fresh:[blocker]},[],'# Proposed bounded experiments\n- **T1 — sealing.** Positive control: seal then reject later replacement; verify the sealed state.\n- **T2 — streaming.** Negative control: reject substituted partial artifacts.');
  f.r('begin-round');const retained=streams.map(s=>({...s,lineage:[...s.sources,...s.searches].map(x=>({id:x.id,disposition:'retained',current:x.id,reason:'still relevant'}))}));
  const next={...e,alternativeLineage:e.alternativeLineage.map(x=>({...x,disposition:'retained'}))};
- round5(f,retained,next,[{id:'1/FRESH-001',status:'resolved',evidence:'source verified'}],{},[],'# Report\nT1 canonicalization');
+ round5(f,retained,next,[{id:'1/FRESH-001',status:'resolved',evidence:'source verified'}],{},[],'# Proposed bounded experiments\n- **T1 — canonicalization.** Positive control: matching bytes. Negative control: divergent bytes fail the check; unknown fields fail closed.');
  const ready=f.role('freshness',freshFor(retained));f.r('decide',ready.candidate_digest,'pilot');draft(f,'# Legacy draft');
  const s=f.r('require-complete');return {slug,revision:s.head,candidateDigest:s.candidate_digest};
 }
 function consolidationDraft(i){
  const c=case5('VAL-001');delete c.evidence;
- return {schema:'ocelle-research-consolidation-draft/v1',role:'consolidate-author',input_digest:i.input_digest,
+ return {schema:'ocelle-research-consolidation-draft/v'+(i.inventory.version>=2?2:1),role:'consolidate-author',input_digest:i.input_digest,
  summary:'Both pinned candidates inform the proposed retry experiment.',scope:'Test request-binding effects',nonGoals:'No implementation or new searches',conflictAssessment:'Compared both candidate claims; no conflict found in this bounded fixture.',remainingUncertainty:'No empirical tests executed; revalidate assumptions.',
  cases:[{...c,scenario:'Retry effect identity',reason:'Discriminate repeated effects',questions:i.inventory.questions.map(q=>q.id),claims:i.inventory.claims.map(q=>q.id),scenarios:i.inventory.scenarios.map(q=>q.id),evidenceRequired:'Observed identity and effect traces',revalidation:'Recheck input facts at validation admission'}],
  questionCoverage:i.inventory.questions.map(q=>({id:q.id,sourceStatus:q.status,disposition:'conditional',reason:'Needs a control run',cases:['VAL-001']})),
- scenarioCoverage:i.inventory.scenarios.map(q=>({id:q.id,status:'planned',reason:'Mapped to retry test',cases:['VAL-001']})),conflicts:[]};
+ scenarioCoverage:i.inventory.scenarios.map(q=>({id:q.id,status:'planned',reason:'Mapped to retry test',cases:['VAL-001']})),...(i.inventory.version>=2?{controlCoverage:i.inventory.controls.map(c=>({id:c.id,status:'planned',caseId:'VAL-001',reason:'Mapped source control',check:c.source,passCriteria:'Correct control observed',failCriteria:'Distinct violating behavior observed'}))}:{}),conflicts:[]};
 }
 test('consolidation cannot waive historical gate or authorize validation, independently binds exact brief to accepted pins',()=>{
  const f=make();try{
    f.git('remote','add','origin','https://github.com/x/y.git');
    const base=f.git('rev-parse','main'),original=pinnedBlocked(f,'original',base),corroborating=pinnedBlocked(f,'corroborating',base,true);
-   f.git('switch','-qc','research/reconciliation',base);f.r('reconcile-init',...pinArgs(original,corroborating));
+   f.git('switch','-qc','research/reconciliation',base);f.r('reconcile-init',...pinArgs(original,corroborating),'--baseline',f.git('rev-parse','HEAD'));
    const checked=reviewReconciliation(f),accepted=f.r('reconcile-decide',checked.reviewed_digest,'accept');
    const recon={slug:'reconciliation',revision:accepted.head,reviewedDigest:accepted.reviewed_digest},standard=pinnedAccepted(f,'accepted-other',base);
    f.git('switch','-qc','research/consolidation',base);
-   const request={question:'Consolidate exact two candidates for empirical tests',inputs:[{id:'PUR-R01',...standard},{id:'PUR-R02',...original,reconciliation:recon}],requiredScenarios:[{input:'PUR-R01',scenario:'T1',locator:'Final proposed cases'},{input:'PUR-R01',scenario:'T1',round:1,locator:'Earlier sealing case'},{input:'PUR-R01',scenario:'T2',round:1,locator:'Earlier streaming case'}]};
+   const request={question:'Consolidate exact two candidates for empirical tests',inputs:[{id:'PUR-R01',...standard},{id:'PUR-R02',...original,reconciliation:recon}],requiredScenarios:[{input:'PUR-R01',id:'T1'},{input:'PUR-R01',id:'R1-T1'},{input:'PUR-R01',id:'R1-T2'}],legacyNoScenarios:[{input:'PUR-R02',reason:'Fixture has no legacy validation rows; operator reviewed report'}]};
    const bad=structuredClone(request);delete bad.inputs[1].reconciliation;
-   assert.throws(()=>f.r('consolidate-init',JSON.stringify(bad)),/lacks completed actionable/);
+   assert.throws(()=>f.r('consolidate-init',JSON.stringify(bad),'--baseline',f.git('rev-parse','HEAD')),/lacks completed actionable/);
    const wrong=structuredClone(request);wrong.inputs[1].reconciliation.reviewedDigest='0'.repeat(64);
-   assert.throws(()=>f.r('consolidate-init',JSON.stringify(wrong)),/not accepted at exact pin/);
-   const missing=structuredClone(request);missing.requiredScenarios[0].scenario='T10';
-   assert.throws(()=>f.r('consolidate-init',JSON.stringify(missing)),/not found in pinned report/);
-   const initialized=f.r('consolidate-init',JSON.stringify(request));assert.equal(initialized.next,'consolidate-author');
+   assert.throws(()=>f.r('consolidate-init',JSON.stringify(wrong),'--baseline',f.git('rev-parse','HEAD')),/not accepted at exact pin/);
+   const missing=structuredClone(request);missing.requiredScenarios[0].id='T10';
+   assert.throws(()=>f.r('consolidate-init',JSON.stringify(missing),'--baseline',f.git('rev-parse','HEAD')),/legacy scenario inventory/);
+   const initialized=f.r('consolidate-init',JSON.stringify(request),'--baseline',f.git('rev-parse','HEAD'));assert.equal(initialized.next,'consolidate-author');
    assert.deepEqual(initialized.inventory.scenarios.map(s=>s.id),['PUR-R01/T1','PUR-R01/R1-T1','PUR-R01/R1-T2']);
+   assert.ok(initialized.inventory.controls.some(x=>x.source.includes('unknown fields')));assert.equal(initialized.author_input_digest,initialized.input_digest);
    assert.equal(initialized.inventory.states[1].originalGate,'freshness-blocked');assert.equal(initialized.inventory.states[1].authority,'reconciled-evidence-only');
    const i=f.r('consolidate-input','consolidate-author'),body=consolidationDraft(i);
+   const incomplete=structuredClone(body);incomplete.controlCoverage.pop();assert.throws(()=>validateConsolidationDraft(incomplete,i.input_digest,i.inventory),/individual source control inventory/);
    writeFileSync(join(f.cwd,i.files[0]),JSON.stringify(body));const report=f.r('consolidate-render');
    assert.match(report,/freshness-blocked/);assert.match(report,/unexecuted/);
    f.commit({[i.files[0]]:body,[i.files[1]]:report});assert.equal(f.r('consolidate-check','consolidate-author',i.head).next,'consolidate-verify');
    assert.throws(()=>f.r('consolidate-require-complete'),/incomplete/);
-   const j=f.r('consolidate-input','consolidate-verify');
-   f.commit({[j.files[0]]:{schema:'ocelle-research-consolidation-review/v1',role:'consolidate-verify',input_digest:j.input_digest,reviewer:'verifier-vera',complete:true,coverage:j.review_inventory.map(id=>({id,checked:'Compared pinned source and exact draft '+id})),findings:[]}});
+   const j=f.r('consolidate-input','consolidate-verify');assert.equal(j.author_input_digest,i.input_digest);assert.equal(j.verify_input_digest,j.input_digest);assert.notEqual(j.verify_input_digest,j.author_input_digest);
+   f.commit({[j.files[0]]:{schema:'ocelle-research-consolidation-review/v2',role:'consolidate-verify',input_digest:j.input_digest,reviewer:'verifier-vera',complete:true,coverage:j.review_inventory.map(id=>({id,checked:'Compared pinned source and exact draft '+id})),findings:[]}});
    const review=f.r('consolidate-check','consolidate-verify',j.head);assert.equal(review.next,'consolidate-decision');
    assert.throws(()=>f.r('consolidate-decide','0'.repeat(64),'accept-brief'),/reviewed digest/);
    assert.equal(f.r('consolidate-decide',review.reviewed_digest,'accept-brief').choice,'accept-brief');
    const final=f.r('consolidate-require-complete');assert.equal(final.next,'complete');
+   assert.equal(f.r('consolidate-status-pinned','consolidation',final.head).reviewed_digest,final.reviewed_digest);
+   assert.ok(acceptedConsolidation(f.cwd,{slug:'consolidation',revision:final.head,reviewedDigest:final.reviewed_digest}).controls.length>=5);
    const decision=JSON.parse(readFileSync(join(f.cwd,final.directory,'consolidation-decision.json'),'utf8'));
    assert.equal(decision.authorizes_validation,false);assert.equal(decision.authorizes_delivery,false);
    assert.equal(f.git('rev-parse','research/original'),original.revision);assert.equal(f.git('rev-parse','research/reconciliation'),accepted.head);
    assert.equal(f.git('rev-parse','research/accepted-other'),standard.revision);
+   // Original v1 brief recorded before stricter extraction. New validation admission
+   // recovers historical controls read-only without revoking the accepted decision.
+   f.git('switch','-qc','research/old-brief',base);
+   const v1={schema:'ocelle-research-consolidation/v1',branch:'research/old-brief',slug:'old-brief',base,initializedAt:new Date().toISOString(),question:'Historic consolidation',inputs:request.inputs,requiredScenarios:[{input:'PUR-R01',scenario:'T1',locator:'Final proposed cases'}]};
+   f.commit({'knowledge/research/old-brief/consolidation.json':v1});
+   const oldi=f.r('consolidate-input','consolidate-author'),oldbody=consolidationDraft(oldi);
+   writeFileSync(join(f.cwd,oldi.files[0]),JSON.stringify(oldbody));const oldReport=f.r('consolidate-render');
+   f.commit({[oldi.files[0]]:oldbody,[oldi.files[1]]:oldReport});f.r('consolidate-check','consolidate-author',oldi.head);
+   const oldv=f.r('consolidate-input','consolidate-verify');
+   f.commit({[oldv.files[0]]:{schema:'ocelle-research-consolidation-review/v1',role:'consolidate-verify',input_digest:oldv.input_digest,reviewer:'verifier-vera',complete:true,coverage:oldv.review_inventory.map(id=>({id,checked:'Historic source comparison '+id})),findings:[]}});
+   const oldr=f.r('consolidate-check','consolidate-verify',oldv.head),oldFinal=f.r('consolidate-decide',oldr.reviewed_digest,'accept-brief');
+   f.git('switch','-qc','validation/new-brief-mission',base);
+   const adm=runValidation(['init-brief','old-brief',oldFinal.head,oldFinal.reviewed_digest,'Validate the accepted brief only','--baseline',base],f.cwd);
+   assert.equal(adm.next,'hypotheses');assert.equal(adm.version,2);assert.ok(adm.brief.controls.some(x=>x.scenario==='PUR-R01/R1-T2'));assert.equal(adm.brief.authorizesValidation,false);
+   assert.equal(f.git('rev-parse','research/old-brief'),oldFinal.head);
    // A separate blocked draft cannot be accepted and can only be rejected.
-   f.git('switch','-qc','research/consolidation-blocked',base);f.r('consolidate-init',JSON.stringify(request));
+   f.git('switch','-qc','research/consolidation-blocked',base);f.r('consolidate-init',JSON.stringify(request),'--baseline',f.git('rev-parse','HEAD'));
    const a=f.r('consolidate-input','consolidate-author'),d=consolidationDraft(a);
    writeFileSync(join(f.cwd,a.files[0]),JSON.stringify(d));const rendered=f.r('consolidate-render');
    f.commit({[a.files[0]]:d,[a.files[1]]:rendered});f.r('consolidate-check','consolidate-author',a.head);
    const v=f.r('consolidate-input','consolidate-verify');
-   f.commit({[v.files[0]]:{schema:'ocelle-research-consolidation-review/v1',role:'consolidate-verify',input_digest:v.input_digest,reviewer:'verifier-vera',complete:true,coverage:v.review_inventory.map(id=>({id,checked:'Compared evidence '+id})),findings:[{id:'CONSOL-001',target:'control-discrimination',severity:'blocking',finding:'Negative control misses relevant behavior',evidence:'Test contract',remedy:'Redesign control in new ledger'}]}});
+   f.commit({[v.files[0]]:{schema:'ocelle-research-consolidation-review/v2',role:'consolidate-verify',input_digest:v.input_digest,reviewer:'verifier-vera',complete:true,coverage:v.review_inventory.map(id=>({id,checked:'Compared evidence '+id})),findings:[{id:'CONSOL-001',target:'control-discrimination',category:'missing-control',severity:'blocking',finding:'Negative control misses relevant behavior',evidence:'Test contract',remedy:'Redesign control in new ledger'}]}});
    const blocked=f.r('consolidate-check','consolidate-verify',v.head);
    assert.throws(()=>f.r('consolidate-decide',blocked.reviewed_digest,'accept-brief'),/blocked consolidation/);
    assert.equal(f.r('consolidate-decide',blocked.reviewed_digest,'reject').choice,'reject');
@@ -673,4 +696,34 @@ test('consolidation exact scenario and answer coverage, scoped claim references 
  for(const mutate of [x=>x.questionCoverage.pop(),x=>x.questionCoverage[0].sourceStatus='supported',x=>x.questionCoverage[0].disposition='carry',x=>x.scenarioCoverage.pop(),x=>x.scenarioCoverage[0].status='uncovered',x=>x.cases[0].positiveControl=x.cases[0].negativeControl,x=>x.cases[0].claims.push('R02/C-999'),x=>x.cases[0].questions.pop(),x=>x.cases[0].revalidation='',x=>x.questionCoverage[1].cases=[]]){
   const y=structuredClone(body);mutate(y);assert.throws(()=>validateConsolidationDraft(y,'d',inventory));
  }
+});
+
+test('legacy parser ignores prose mentions, extracts labelled and individual controls, keeps table columns',()=>{
+ const rows=parseLegacyScenarios('# Summary\nT1 was mentioned, no scenario.\n## Proposed conformance matrix\n| ID | Requirement | Positive control | Negative control |\n|---|---|---|---|\n| PR-01 | Resume task | Good peer | Bad peer must fail; unknown identity must be refused |\n## Proposed bounded experiments\n- **T1 — Request replay.** Positive control: same task. Negative control: changed content rejects; unknown fields must be refused.\n## Evidence\n- T2 — not a scenario');
+ assert.deepEqual(rows.map(x=>x.scenario),['PR-01','T1']);assert.ok(rows[0].controls.some(c=>c.source.includes('unknown identity')));assert.ok(rows[1].controls.some(c=>c.source.includes('unknown fields')));
+});
+test('v7 baseline approval and stricter structured policy; duplicate admission prose and weakened policy rejected',()=>{
+ const f=make();try{
+   assert.throws(()=>f.r('init','question'),/baseline/);assert.throws(()=>f.r('init','question','--baseline','0'.repeat(40)),/baseline/);
+   assert.equal(f.r('init','question','--baseline',f.git('rev-parse','HEAD')).version,7);
+   f.role('scope',scopeV4);
+   const stricter=method6();stricter.decisionPolicy.pilot.answers='known';stricter.decisionPolicy.pilot.feasibility='supported';
+   validateMethodV7(stricter);
+   const bad=structuredClone(stricter);bad.checks[0].criterion='Adopt or pilot requires no unknown answers';assert.throws(()=>validateMethodV7(bad),/duplicated admission rule/);
+   const weak=structuredClone(stricter);weak.decisionPolicy.adopt.answers='any';assert.throws(()=>validateMethodV7(weak),/weakens/);
+   f.role('methodology',stricter);
+   const receipt={...challenge6(),coverage:[...challenge6().coverage,{id:'admission-policy',checked:'Compared all normative admission conditions to structured policy'}],
+      policyAlignment:Object.entries(stricter.decisionPolicy).map(([choice,policy])=>({choice,policy,checked:'Checked original operator scope and all criterion/disconfirmation clauses',contradictions:[]}))};
+   const m=f.role('methodology-challenge',receipt);assert.equal(m.next,'approve-methodology');assert.equal(m.decision_policy.pilot.answers,'known');
+   const e=evidence5(streams6());e.recommendation='pilot';e.answers[0].status='unknown';
+   assert.throws(()=>validateEvidenceV2(e,['Q-001'],stricter,streams6(),7),/approved admission policy/);
+ }finally{f.close();}
+});
+
+test('consolidation v2 cannot downgrade missing-control or coverage-overclaim to note; v1 historical notes remain readable',()=>{
+ const make=(version,category,severity)=>({schema:'ocelle-research-consolidation-review/v'+version,role:'consolidate-verify',reviewer:'verifier-vera',complete:true,input_digest:'d',coverage:[{id:'scope',checked:'checked exact source'}],findings:[{id:'CONSOL-001',target:'scope',category,severity,finding:'missed one control',evidence:'source row',remedy:'add control'}]});
+ for(const category of ['missing-control','coverage-overclaim','false-claim','invalid-test','authority','material-provenance'])assert.throws(()=>validateConsolidationReview(make(2,category,'note'),'d',['scope'],2),/must block/);
+ validateConsolidationReview(make(2,'hygiene','note'),'d',['scope'],2);
+ validateConsolidationReview(make(2,'missing-control','blocking'),'d',['scope'],2);
+ validateConsolidationReview(make(1,'missing-control','note'),'d',['scope'],1);
 });

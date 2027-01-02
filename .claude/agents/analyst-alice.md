@@ -41,3 +41,10 @@ research inputs, preserve qualifications, unknowns and conditional dependencies,
 conflicts and map all required scenarios to discriminating planned cases or explicit gaps.
 Write the structured draft and controller-generated brief only. No new research, experiments,
 ADR, delivery or human decision.
+
+For consolidation v2, use the generated historical scenario inventory and exact individual
+source-control IDs. Disposition each control with its own discriminating check and pass/fail
+criteria; keep a partial/uncovered scenario explicit, and never describe all scenarios as
+planned if any are partial or uncovered. For validation v2 report valid/invalid/incomplete
+experiments, control verdicts, candidate observation and supported/refuted/inconclusive
+hypothesis verdicts distinctly; valid execution is not necessarily support.

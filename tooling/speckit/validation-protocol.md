@@ -1,4 +1,4 @@
-# Ocelle empirical validation missions (v1)
+# Ocelle empirical validation missions (v1/v2)
 
 Standalone, hypothesis-driven **empirical validation** between research and delivery design
 (or as an independent investigation of an existing claim). Research asks what is plausible;
@@ -11,14 +11,14 @@ A refuted or inconclusive result is useful; do not optimize for a positive concl
 
 Choose an owning repo, exact reviewed baseline and unique slug with the operator. Cross-product
 evidence can live in docs; use the repo where the approved runner and candidate actually exist
-when empirical execution is required. Install the portable validation extension/skill/controller,
+when empirical execution is required. Install the portable validation extension/skill/controller (including research.mjs for pinned-brief admission),
 workflow and named profiles **before** pinning the baseline. Do not copy machinery into a running
 mission. In a dedicated worktree the operator initializes:
 
 ```bash
 git worktree add -b validation/feature-x ../validation-feature-x <reviewed-baseline-sha>
 cd ../validation-feature-x
-node tooling/speckit/bin/validation.mjs init "Full question, pinned research dossier/decision, hypothesis boundaries, prototype constraints, permitted environment and budget"
+node tooling/speckit/bin/validation.mjs init "Full question, pinned research dossier/decision, hypothesis boundaries, prototype constraints, permitted environment and budget" --baseline "<operator-approved-workflow-installed-HEAD>"
 specify workflow run ocelle-validate
 # or /ocelle-validate for interactive orchestration/resume
 ```
@@ -240,3 +240,63 @@ Every human choice is bound to the reviewed digest. `require-complete` confirms 
 not production admission. Revise/retest requires a separately approved follow-on, abandon ends
 the experiment. A proceed decision can inform normal triage/specification; publication,
 ADR adoption, design, implementation and merge are separate decisions. No auto-dispatch.
+
+## V2: accepted-brief admission, exact baseline and independent verdicts
+
+New init requires the operator to personally approve the exact installed baseline SHA using
+`--baseline <full SHA>`; manifest/schema v2 records baselineApproval. The legacy v1 contract
+remains readable and is not retroactively changed.
+
+For research consolidation, fetch the exact immutable docs refs into the new isolated
+worktree. Use `research.mjs consolidate-status-pinned <slug> <full revision>` to verify the
+accepted brief first. The operator initializes the validation ledger with:
+```bash
+node tooling/speckit/bin/validation.mjs init-brief <brief-slug> <brief-revision> <reviewed-digest> "Full operator validation question, budget and boundaries" --baseline <approved-installed-SHA>
+```
+The controller checks the historical acceptance at that exact revision and digest (including
+separate reconciliation where applicable), plus the original source records. It derives
+candidate brief cases, source-control obligations (including historical scenarios), review
+findings, conflicts and source-state expiry information. For earlier v1 briefs these are
+new admission dispositions, not a retroactive change. An operator acceptance remains a
+historical fact; changing evidence is not current merely because acceptance exists.
+
+Maya adds sourceCoverage to hypotheses.json: exact rows {id,disposition:"included"|"deferred",
+hypotheses:[H IDs],reason}. The inventory contains VAL IDs, source-control IDs, brief-review/
+finding IDs and conflict IDs; never drop one. Included maps at least one hypothesis, deferred
+maps no H and needs explicit operator-visible rationale. Purely documentary review findings
+may be "addressed" with exact explanation/corrected provenance and no H, never silently
+ignore a missing empirical control. Every H must trace to at least one source item. Explicit
+deferrals/gaps do not become supported facts. Proceed is only for the approved validation
+scope, not for untested Purrr capabilities or product readiness.
+
+Timmy adds sourceExperiments to each design: exact included source item rows {id,experiments:
+[E IDs tied to its H],observation,passCriteria,failCriteria}. Each must separately discriminate
+that source obligation; sharing an experiment does not remove a control. Add
+sourceRevalidation [{id (each input R ID),plan,onDrift}]: exact mutable-source rechecks and
+stop/re-scope on material or unknown drift, before empirical execution. Design and run gates
+show all outstanding conflicts/deferrals, independent negative controls and reconciliation
+limits. Revalidation is a precondition to using changing facts, not an experiment proving the
+Purrr contract. A new review checks the source inventory, controls, findings and explicit
+deferrals. The operator decides the bounded validation scope, not the agent. If pinned brief
+requires a new specification decision before a meaningful experiment, stop for authorization.
+
+Use results schema ocelle-validation-results/v2. Each result adds:
+- captureStatus: complete|partial|not-run (exact candidate/positive/negative capture inventory).
+- controlVerdicts: {positive:"passed"|"failed"|"not-observed",negative:same} derived from the
+  respective approved exact signatures, not generic exit codes.
+- candidateObservation: supported|refuted|inconclusive from the candidate's specific signal.
+- executionVerdict: valid if all three captures exist, both controls discriminate and the
+  candidate has one unambiguous supported/refuted signal; invalid if all captures exist but
+  observations fail the contract; incomplete otherwise.
+- status: the hypothesis verdict supported/refuted only for valid executions, otherwise
+  inconclusive. Successful discrimination can prove a hypothesis false. A fixture that
+  reproduces divergent canonicalization can be a valid experiment with a refuted
+  interoperability hypothesis; successful collection is not support. Harness setup errors,
+  missing or failed controls, contradictory markers or no candidate outcome are inconclusive.
+  The controller derives and checks the five dimensions; reviewers inspect actual semantics.
+
+The status output exposes experiment_verdicts and source_deferred; report these separately
+from hypothesis answers and recommendation. Independent reviewers must block any material
+coverage overclaim, dropped control or conflated execution/hypothesis status, even if the
+brief or experiment's other rows are accurate. A supported result applies only to its
+approved H and bounded environment. Never treat a completed run or green CI as proof.

@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "ocelle-reconcile"
   name: "Ocelle Evidence Reconciliation"
-  version: "1.0.0"
+  version: "2.0.0"
   author: "Ocelle-HQ"
   description: "Narrow read-only reconciliation of reviewed immutable research with a separate operator decision"
 requires:
@@ -41,7 +41,7 @@ steps:
     output_format: json
   - id: reconciliation-gate
     type: gate
-    message: "Review the pinned original and corroborating candidate digests, independently checked equivalence, all affected claims, reproduced failures, findings and unchanged recommendation. Reviewed digest {{ steps.reconciliation-reviewed.output.data.reviewed_digest }}; acceptable: {{ steps.reconciliation-reviewed.output.data.acceptable }}. Acceptance records evidence acceptance only; the original mission remains freshness-blocked and no delivery is authorized."
+    message: "Review the pinned original and corroborating candidate digests, independently checked equivalence, all affected claims, reproduced failures, findings and unchanged recommendation. Reviewed digest {{ steps.reconciliation-reviewed.output.data.reviewed_digest }}; acceptable: {{ steps.reconciliation-reviewed.output.data.acceptable }}. Admission expiry {{ steps.reconciliation-reviewed.output.data.admission_expires_at }}; remaining milliseconds {{ steps.reconciliation-reviewed.output.data.admission_remaining_ms }}. Accept records evidence acceptance only; decline records rejection; reject aborts without decision. The completed acceptance remains historical evidence and fresh revalidation is required before empirical runs; the original mission remains freshness-blocked and no delivery is authorized."
     options: [accept, decline, reject]
     on_reject: abort
   - id: reconciliation-decision

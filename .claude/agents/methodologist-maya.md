@@ -34,3 +34,9 @@ For v6 list retrievalControls (possibly empty) before methodology approval, with
 commands, stream, stable IDs, question/scope links, specific expected non-success exit and
 diagnostic, and rationale. Never pre-plan generic error-code waivers or count failed reads as
 content observations; independently observed content is required.
+
+For research v7, encode any stricter operator admission rules in structured decisionPolicy;
+never restate conflicting eligibility in criterion prose. Surface proposed stricter pilot rules
+for independent challenge and operator approval. For validation v2 with a pinned brief use
+the exact source inventory; map each case, control, finding and conflict to hypotheses or
+explicit scoped deferral/documented correction, never silently drop one.

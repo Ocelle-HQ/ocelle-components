@@ -620,3 +620,12 @@ protected TDD candidate, and may fold only the subsequent suffix. This deliberat
 trades some history compression for immutable evidence. Keep prior receipts and local diagnostics as historical evidence,
 not as current approval. Remove the PR marker once the phase is complete to avoid
 extra runs on subsequent pushes. Full CI gates and phase approvals still apply.
+
+Research v7 requires explicitly approved exact baseline and structured, independently challenged
+admission policy (may tighten the default pilot conditions). Read-only status-pinned discovers
+candidate digests; reconcile v2 reports deadline and choices without invalidating accepted historical
+evidence. Consolidation v2 derives legacy scenario lineage and explicit individual
+source-control mappings and separates author/verify/decision digests. Validation v2 can consume
+an accepted brief at an exact pin via init-brief; every source case/control/finding/conflict is
+dispositioned, freshness rechecks planned, and candidate hypothesis verdict distinguished
+from execution validity and control observations. Historical dossiers retain original schemas.

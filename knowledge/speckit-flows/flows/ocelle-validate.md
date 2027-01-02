@@ -28,3 +28,8 @@ rounds on the frozen candidate. Cap exhaustion or approval rejection stops; no o
 Optional experimental peers are dossier-local and never production code. Heavy checks use
 existing operator-authorized CI, not an active delivery worktree. No automatic transition
 from empirical evidence into implementation.
+
+V2: use init-brief on a new operator-approved exact baseline to consume accepted pinned
+research consolidation, map source cases/controls/findings/conflicts and revalidation,
+then follow the same design/run/final gates. A valid experiment can refute a hypothesis;
+invalid/ incomplete execution is inconclusive, never support. Historical v1 remains readable.

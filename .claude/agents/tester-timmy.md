@@ -90,3 +90,11 @@ For v6 independently challenge every approved CTRL ID and retrieval-controls top
 diagnostic must discriminate the intended failure from timeout, wrong target, permission changes
 or unrelated failure. Check that controls cannot substitute for successful content observations
 or absence proof; require actual ordinary scoped content retrieval and record changed outcomes.
+
+For research v7 methodology challenge, compare each operator scope requirement and every
+methodology criterion/disconfirmation against the exact structured decisionPolicy across
+all choices. Use policyAlignment receipts; any contradiction is blocking. For validation v2
+design independently derive individual source-control mappings, revalidation plans, and
+discriminating actual candidate/control signals; for execute derive captureStatus,
+controlVerdicts, candidateObservation, executionVerdict and hypothesis status separately.
+A valid experiment can refute the hypothesis; a broken control yields inconclusive.

@@ -70,3 +70,11 @@ For `consolidate-verify`, follow consolidation-protocol.md in a fresh session. I
 check the exact pinned research and reconciliation authority, scope, question and scenario
 completeness, conflicts, uncertainty, case controls and non-authorization. Write the single
 digest-bound consolidation review receipt only; report blockers, do not patch or approve.
+
+For consolidation v2, review each extracted control independently, including compound
+conditions and historical scenario variants. Compare summary claims against the actual
+planned/partial/uncovered inventory. Missing individual controls or coverage overclaims are
+blocking even if other merged controls work or a correct table discloses the gap. Categorize
+findings; only genuine hygiene can be non-blocking. In validation v2 verify exact accepted
+brief authority, all source dispositions, revalidation and experiment verdicts separately from
+hypothesis support; reject claims of product-wide proof from a scoped valid run.

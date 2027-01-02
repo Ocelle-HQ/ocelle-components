@@ -14,7 +14,7 @@ locally available (fetch refs without checking them out). Initialize with an ope
 approved question, pins and legacy scenario inventory:
 
 ```sh
-node tooling/speckit/bin/research.mjs consolidate-init "$(cat /path/to/operator-approved.json)"
+node tooling/speckit/bin/research.mjs consolidate-init "$(cat /path/to/operator-approved.json)" --baseline "<operator-approved-workflow-installed-HEAD>"
 ```
 
 The operator JSON is external to the worktree and has this shape (illustrative IDs):
@@ -27,7 +27,8 @@ The operator JSON is external to the worktree and has this shape (illustrative I
     {"id":"R02","slug":"product-research-two","revision":"<40-hex commit>","candidateDigest":"<64-hex digest>",
       "reconciliation":{"slug":"product-research-two-acceptance","revision":"<40-hex commit>","reviewedDigest":"<64-hex digest>"}}
   ],
-  "requiredScenarios": [{"input":"R01","scenario":"T1","locator":"round 2 report, section 5"}]
+  "requiredScenarios": [{"input":"R01","id":"T1"}],
+  "legacyNoScenarios": []
 }
 ```
 
@@ -38,12 +39,12 @@ decision. The controller reads the pins and verifies the original candidate and 
 not the mutable branch tips. It does not silently promote defer/decline or unknown answers.
 Expired historical freshness is displayed; changing claims must be revalidated in a separate
 mission. For v5+ cases, the scenario inventory comes directly from structured evidence.
-For earlier dossiers the operator enumerates every relevant proposed validation scenario from
-the final report, including stable IDs and exact section locators. Compare **earlier reviewed rounds** for
+For new v2 ledgers use the derived legacy inventory and exact requiredScenarios IDs described below.
+For historical v1 ledgers only, the operator enumerated proposed validation scenarios from
+the final report using stable IDs and exact section locators. Compare **earlier reviewed rounds** for
 renumbered, replaced or omitted scenarios; do not assume the final report's list preserves their
-meaning. Declare changed/omitted historical rows explicitly with `"round": 4` (or actual round)
-and exact report locator; the controller assigns e.g. R02/R4-T5 instead of conflating it with
-R02/T5. A historical proposal is not an accepted decision; cover it with a justified current
+meaning. In new v2 the helper generates round-qualified IDs (e.g. R02/R4-T5 rather than R02/T5);
+in historical v1 the operator recorded the actual round and report locator. A historical proposal is not an accepted decision; cover it with a justified current
 case, or explicitly mark uncovered and explain disposition. Do not silently drop it.
 Alice and Vera independently check completeness against the source, not just the operator list.
 
@@ -56,7 +57,7 @@ invent a resolution. Distinguish research recommendation, human acceptance and p
 
 Write only `consolidated-evidence.json` with these top-level fields:
 
-- `schema: "ocelle-research-consolidation-draft/v1"`, `role: "consolidate-author"`,
+- `schema: "ocelle-research-consolidation-draft/v2" (v1 for historical ledgers)`, `role: "consolidate-author"`,
   exact `input_digest` from the controller.
 - `summary`, `scope`, `nonGoals`, `conflictAssessment`, `remainingUncertainty`:
   nonempty text. Cite source IDs for every consequential statement and preserve all qualifiers.
@@ -65,7 +66,7 @@ Write only `consolidated-evidence.json` with these top-level fields:
   (case IDs linking back to this question). Unknown is never carried as a fact; omitted items
   need explicit rationale.
 - `scenarioCoverage`: one row per supplied or derived scenario: `id`, `status`
-  (planned/uncovered), `reason`, `cases`. No silent omissions or merging incompatible controls.
+  (planned/partial/uncovered in v2; planned/uncovered in v1), `reason`, `cases`. No silent omissions or merging incompatible controls.
 - `conflicts`: one row per discovered cross-dossier conflict: `id` (CONFLICT-001 etc.),
   `claims` (qualified claim IDs from at least two dossiers), `description`, `reason`,
   `status` (open/reconciled-by-evidence/deferred), `cases`. An empty list requires an explicit
@@ -105,7 +106,7 @@ Do not start gathering evidence, change the draft or create experiments; report 
 
 Write only `consolidation-review.json`:
 
-- `schema: "ocelle-research-consolidation-review/v1"`, `role: "consolidate-verify"`,
+- `schema: "ocelle-research-consolidation-review/v2" (v1 for historical ledgers)`, `role: "consolidate-verify"`,
   exact `input_digest`, `reviewer: "verifier-vera"`, `complete: true`.
 - `coverage`: exactly one row for every controller review_inventory ID, `id` and
   `checked` naming actual independently inspected evidence.
@@ -120,3 +121,49 @@ commission a corrected new ledger, not accept a broken brief. There is deliberat
 pass per consolidation. Human acceptance is digest-bound and never sets validation/delivery
 authorization. Any validation work is a separate mission, with its own scope, admission and
 operator gates. Publish only by separate authorization.
+
+## Consolidation v2 (new ledgers only)
+
+Before the operator initializes, run `research.mjs legacy-scenarios <slug> <full revision>`
+on each pre-v5 input. It scans pinned reports under proposed validation/test/conformance
+headings, parses actual headed bullets and table rows (not prose ID mentions), emits exact
+row content, line locator, extracted obligation and labelled positive/negative control
+segments, and preserves distinct historical variants with round-qualified IDs. Identical
+row variants are coalesced to their latest occurrence; changed/renumbered/retired rows remain.
+This is a bounded parser, not a general natural-language extractor; inspect historical
+reports independently, especially atypical formats and unlabelled scenarios. If parser results
+omit a relevant row, stop and report a parser defect rather than fabricate an inventory.
+If no recognizable scenarios exist, operator must explicitly approve a legacyNoScenarios
+row {input,reason}; a source actually carrying parsed rows cannot be excluded. RequiredScenarios
+must contain exactly every derived legacy {input,id} pair. Structured v5+ cases supply their
+own inventory. The controller stores/derives exact source rows and locators automatically.
+For pre-v2 ledgers the original manual inventory and historical interpretation remain valid.
+
+The v2 draft is ocelle-research-consolidation-draft/v2; preserve all v1 fields. In addition
+controlCoverage contains one exact row for **every** derived source-control ID:
+{id,status:"planned"|"uncovered",caseId (linked planned case, null or linked uncovered case),
+reason,check,passCriteria,failCriteria}. Planned rows need nonempty distinguishing observations
+and criteria. Include every distinct subcondition even when controls are grouped in one
+experiment. An uncovered control is not a planned test, even when another control in its
+scenario is planned. Scenario status is planned when all controls are planned, partial when
+some are planned, uncovered when none are planned. Use generated source-control tables and
+counts; never write summary wording that asserts full coverage over partial/uncovered rows.
+Every control is an independent reviewer target. The author_input_digest, verify_input_digest
+and reviewed_digest are named separately; input_digest remains the literal stage digest for
+compatibility with the role envelope.
+
+The v2 review is ocelle-research-consolidation-review/v2. Each finding additionally requires
+category: hygiene|missing-control|coverage-overclaim|false-claim|scope|authority|invalid-test|
+material-provenance|unresolved-conflict. Only genuine hygiene can be a note. Missing source
+controls (even if other controls work), missing/wrong scenario coverage, factual scope/coverage
+overclaims (even if correct in a table), broken controls, semantic claim/authority changes and
+material provenance are blocking. Citation-format/count imprecision may be hygiene only if
+the real source and material meaning are verified. No quiet reclassification to pass.
+An explicit open conflict preserved as a gap is legitimate; silently resolving one is not.
+Vera reviews the exact control inventory and all summary claims; this cannot be replaced by
+a green inventory checker. For a blocked brief commission a new ledger or reject; no rewrite.
+
+Validation v2 can read an **accepted historical v1 brief** directly via
+`validation.mjs init-brief`. It derives controls from its pinned source dossiers, including
+historical rows, and requires explicit case/control/finding/conflict dispositions in the
+new validation ledger. This is not retroactive reapproval or modification of the brief.

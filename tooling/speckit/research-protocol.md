@@ -15,7 +15,7 @@ a unique slug and exact starting revision. In a separate worktree, on a fresh re
 ```bash
 git worktree add -b research/feature-x ../research-feature-x <reviewed-baseline-sha>
 cd ../research-feature-x
-node tooling/speckit/bin/research.mjs init "Which option best meets the stated decision criteria? Include the full authorized investigation scope, constraints and requested comparisons here."
+node tooling/speckit/bin/research.mjs init "Which option best meets the stated decision criteria? Include the full authorized investigation scope, constraints and requested comparisons here." --baseline "<operator-approved-workflow-installed-HEAD>"
 specify workflow run ocelle-research
 # alternatively /ocelle-research in the initialized worktree
 ```
@@ -683,7 +683,7 @@ through authorized Git access without checking out or updating either previous b
 node tooling/speckit/bin/research.mjs reconcile-init \
   <original-slug> <original-commit-sha> <original-candidate-digest> \
   <corroborating-slug> <corroborating-commit-sha> <corroborating-candidate-digest> \
-  "Verify equivalence and whether the existing recommendation remains supported; no delivery."
+  "Verify equivalence and whether the existing recommendation remains supported; no delivery." --baseline "<operator-approved-workflow-installed-HEAD>"
 # Native: specify workflow run ocelle-reconcile
 # Or /ocelle-research in this initialized reconciliation worktree:
 node tooling/speckit/bin/research.mjs reconcile-status
@@ -739,3 +739,42 @@ operator decision must be inside BOTH originally approved freshness windows (the
 earlier expiry governs). Revalidate changing facts before a subsequent validation
 mission. The independent reviewer and human decision are local workflow attestations,
 not cryptographic proof of identity. Historical dossier branches stay untouched.
+
+## V7: explicit baseline and consistent admission policy
+
+New research v7, reconciliation v2 and consolidation v2 init commands require
+`--baseline <full installed HEAD SHA>`. The human inspects the owning repo, start revision and
+workflow pin, then personally approves that exact SHA by running the initialization command.
+Do not infer approval from a branch name or merely paste a current SHA into an agent-owned
+command. The immutable manifest records base and baselineApproval; if HEAD changed, stop
+and get a new explicit approval. Historical manifests and decisions retain their schema.
+
+Use read-only `research.mjs status-pinned <slug> <full revision>` from the owning Git worktree
+root to discover the exact candidate_digest, stage, scope and decision without switching
+branches, modifying old dossiers or using a moving ref. For accepted consolidation use
+`consolidate-status-pinned <slug> <full revision>`.
+
+For v7, the default executable decision policy is still obtained from `decision-policy`.
+An operator may approve a stricter structured policy (e.g. pilot.answers:"known",
+pilot.feasibility:"supported", pilot.mandatory:"pass", pilot.lifecycle:"resolved").
+No weaker policy is allowed; defer/decline always remain available. **Do not duplicate
+admission rules in criterion, selection or disconfirmation prose**: those describe evidence,
+not eligibility. If operator scope demands a stricter admission rule, encode it explicitly in
+decisionPolicy and present it at the human methodology gate. The controller applies the exact
+approved policy to evidence and final decisions; it does not silently substitute defaults.
+A targeted prose lint rejects common duplicated admission statements; it is not a semantic
+parser. Timmy independently compares every operator restriction and methodology statement to
+the structured policy, including stricter conditions. Add coverage target admission-policy
+and policyAlignment [{choice,policy (exact structured row),checked,contradictions:[finding IDs]}]
+for all four decisions. All contradictions must reference blocking findings targeted at
+admission-policy. Amend a numbered methodology, never ignore a contradiction or rewrite a
+previous receipt. The independent challenge must be clean before the operator decides.
+
+Reconcile v2 reports gate_choices, admission_expires_at, admission_remaining_ms and
+admission_expired. In the native gate accept records acceptance if supported, decline records
+rejection, reject aborts without a decision; CLI reject and decline both record rejection.
+The admission/decision deadline applies to recording the formal acceptance inside both
+source freshness windows. A validly completed acceptance remains a historical decision
+after that deadline (historical_acceptance_valid); it does NOT keep current facts fresh.
+At empirical validation, revalidate all mutable dependencies under separate authorization;
+never reopen/discredit a valid historical acceptance solely because wall time elapsed.

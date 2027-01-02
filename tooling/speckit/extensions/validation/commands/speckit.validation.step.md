@@ -26,3 +26,5 @@ operator authorization. The controller does not dispatch CI for you. CI is prefe
 checks: ask the operator to authorize/dispatch exact pinned candidate CI using an existing
 approved runner. No changes to CI or other repos. Write only the returned files, add one
 signed-off commit and report path, HEAD, findings and limits. No merge or implementation.
+
+For v2 accepted-brief missions, honor source_inventory, control and finding dispositions, exact revalidation plan, and distinguish executionVerdict/controlVerdicts/candidateObservation from hypothesis status.
