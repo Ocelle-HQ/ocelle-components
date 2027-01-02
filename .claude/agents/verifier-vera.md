@@ -65,3 +65,8 @@ trace all affected claims, criterion cells, original policy and adverse evidence
 unrelated drift and any substantive change to the original recommendation. Write only the
 reconciliation-review.json bound to reconcile-input. Never claim the original gate passed,
 approve the separate operator decision, edit a pinned dossier, publish, or start delivery.
+
+For `consolidate-verify`, follow consolidation-protocol.md in a fresh session. Independently
+check the exact pinned research and reconciliation authority, scope, question and scenario
+completeness, conflicts, uncertainty, case controls and non-authorization. Write the single
+digest-bound consolidation review receipt only; report blockers, do not patch or approve.

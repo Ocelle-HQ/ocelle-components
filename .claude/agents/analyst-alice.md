@@ -35,3 +35,9 @@ On handoff findings add only the numbered replacement draft; preserve the origin
 For v6 render the approved retrieval control inventory alongside evidence and validation cases;
 distinguish observed failure behaviour from unavailable content, preserve uncertainty and cite
 independently observed content for all definitive claims that touch a negative retrieval control.
+
+For `consolidate-author`, follow consolidation-protocol.md. Read only the pinned accepted
+research inputs, preserve qualifications, unknowns and conditional dependencies, enumerate
+conflicts and map all required scenarios to discriminating planned cases or explicit gaps.
+Write the structured draft and controller-generated brief only. No new research, experiments,
+ADR, delivery or human decision.

@@ -601,6 +601,10 @@ function context(cwd,pinned=null) {
   })):null;
   const pinnedCache=new Map();
   const tracked=()=>pinned?[...pinnedFiles.keys()]:git('ls-files','--',rel).split('\n').filter(Boolean);
+  const regular=()=>{
+    if(pinned)for(const mode of pinnedFiles.values())need(mode==='100644','nonregular or executable pinned file');
+    else for(const line of git('ls-files','-s','--',rel).split('\n').filter(Boolean))need(line.startsWith('100644 '),'nonregular or executable mission file');
+  };
   const read=p=>{
     if(pinned){need(pinnedFiles.get(rel+'/'+p)==='100644','missing or nonregular pinned '+p);if(!pinnedCache.has(p))pinnedCache.set(p,gitRaw('show',pinned.revision+':'+rel+'/'+p));return pinnedCache.get(p);}
     const f=path(p);need(existsSync(f)&&lstatSync(f).isFile(),'missing or nonregular '+p);return readFileSync(f,'utf8');
@@ -621,9 +625,7 @@ function context(cwd,pinned=null) {
     need(changed.every(p=>p.startsWith(rel+'/')),'out-of-mission change since baseline');
     need(!git('rev-list','--merges',m.base+'..'+head()),'merge in research mission');
     if(!m.schema.endsWith('/v1')) need(git('log','--format=','--name-status','--no-renames',m.base+'..'+head()).split('\n').filter(Boolean).every(x=>x.startsWith('A\t')),'research ledger is append-only');
-    if(pinned)for(const mode of pinnedFiles.values())need(mode==='100644','nonregular or executable pinned file');
-    else for(const line of git('ls-files','-s','--',rel).split('\n').filter(Boolean))
-      need(line.startsWith('100644 '),'nonregular or executable mission file');
+    regular();
     return m;
   };
   const writeCommit=(p,data,msg)=>{
@@ -788,7 +790,7 @@ function context(cwd,pinned=null) {
     const previous=s.version>=4&&s.round>1?(role.startsWith('gather')?{previous_stream:rel+'/rounds/'+(s.round-1)+'/'+roundFile(role)[0]}:role==='synthesize'?{previous_evidence:rel+'/rounds/'+(s.round-1)+'/evidence.json'}:{}):{};
     return {...s,...previous,role,files:files.map(p=>rel+'/'+p),input_digest:hash(inputs)};
   };
-  return {git,gitRaw,rel,dir,path,read,json,stage,tracked,head,clean,inspect,input,writeCommit,hash,branch,slug:match[1]};
+  return {git,gitRaw,rel,dir,path,read,json,stage,tracked,regular,head,clean,inspect,input,writeCommit,hash,branch,slug:match[1]};
 }
 // A separate append-only reconciliation ledger can accept already reviewed evidence without
 // pretending either historical mission passed its original gate. Never check out a pinned input.
@@ -927,7 +929,7 @@ function reconciliationStatus(c,cwd){
   need(!c.git('rev-list','--merges',manifest.base+'..'+c.head()),'merge in reconciliation ledger');
   const history=c.git('log','--format=','--name-status','--no-renames',manifest.base+'..'+c.head()).split('\n').filter(Boolean);
   need(history.every(x=>x.startsWith('A\t'+c.rel+'/')),'reconciliation ledger must be append-only and branch-local');
-  for(const line of c.git('ls-files','-s','--',c.rel).split('\n').filter(Boolean))need(line.startsWith('100644 '),'nonregular reconciliation file');
+  c.regular();
   const allowed=['reconciliation.json'],finish=s=>{
     need(c.tracked().every(p=>allowed.includes(p.slice(c.rel.length+1))),'unexpected or out-of-order reconciliation file');return s;
   };
@@ -979,11 +981,187 @@ function runReconciliation(c,cmd,a,cwd){
   if(cmd==='reconcile-require-complete'){need(!a.length&&s.next==='complete','reconciliation decision incomplete');return s;}
   fail('unknown reconciliation command');
 }
+// Consolidation is not another research mission. It composes existing accepted decisions into
+// a proposed validation brief, with pinned evidence, one independent review and a human gate.
+const consolidationTopics=['input-authority','source-fidelity','coverage-and-scenarios','conflicts-and-dependencies','control-discrimination','revalidation-and-scope','draft-only-boundaries'];
+function consolidationInputs(c,cwd,m){
+  need(m.schema==='ocelle-research-consolidation/v1'&&m.slug===c.slug&&m.branch===c.branch,'consolidation identity mismatch');
+  sha(m.base);str(m.question,'operator consolidation scope');timestamp(m.initializedAt);
+  const items=arr(m.inputs,'consolidation inputs');need(items.length>=2,'consolidation requires at least two research inputs');
+  unique(items.map(x=>id(x.id,/^[A-Z][A-Z0-9-]{0,39}$/,'consolidation input ID')),'consolidation input IDs');
+  unique(items.map(x=>x.slug),'consolidation input dossiers');
+  const states=items.map(x=>{
+    need(x.slug!==c.slug,'cannot consolidate own ledger');
+    const d=pinnedCandidate(cwd,x);let authority,decision;
+    if(x.reconciliation){
+      const pin=x.reconciliation;id(pin.reviewedDigest,pinPattern,'reconciliation reviewed digest');
+      const r=reconciliationStatus(context(cwd,pin),cwd);
+      need(r.next==='complete'&&r.choice==='accept'&&r.reviewed_digest===pin.reviewedDigest&&same(r.original,{slug:x.slug,revision:x.revision,candidateDigest:x.candidateDigest}),'input reconciliation not accepted at exact pin or wrong candidate');
+      need(d.s.next==='freshness-blocked','reconciliation must refer to historical blocked input');
+      authority='reconciled-evidence-only';decision=r.recommendation;
+    }else{
+      need(d.s.next==='complete'&&['adopt','pilot'].includes(d.s.decision),'input lacks completed actionable human research decision');
+      authority='research-decision-only';decision=d.s.decision;
+    }
+    const prefix=x.id+'/';
+    return {id:x.id,slug:x.slug,revision:x.revision,candidateDigest:x.candidateDigest,authority,decision,
+      originalGate:d.s.next,selected:d.s.selected,unknown:d.s.unknown,expires:d.s.freshness_expires,
+      reconciliation:x.reconciliation??null,round:d.s.round,
+      questions:d.e.answers.map(a=>({id:prefix+a.question,status:a.status,claims:a.claims.map(i=>prefix+i)})),
+      claims:d.e.claims.map(a=>({id:prefix+a.id,status:a.status,question:prefix+a.question})),
+      scenarios:(d.e.validationCases??[]).map(a=>({id:prefix+a.id,sourceStatus:a.status,locator:'rounds/'+d.s.round+'/evidence.json'}))};
+  });
+  const scenarios=states.flatMap(s=>s.scenarios);
+  for(const x of arr(m.requiredScenarios,'legacy scenario inventory')){
+    const state=states.find(s=>s.id===x.input);need(state,'legacy scenario input missing');
+    id(x.scenario,/^[A-Z][A-Z0-9-]{0,39}$/,'legacy scenario ID');str(x.locator,'legacy scenario locator');
+    const round=x.round??state.round;
+    need(Number.isInteger(round)&&round>=1&&round<=state.round,'legacy scenario round outside pinned candidate');
+    const pin=items.find(a=>a.id===x.input),r=context(cwd,pin),file='rounds/'+round+'/report.md';
+    const report=r.read(file);
+    need(new RegExp('(?:^|[^A-Za-z0-9-])'+x.scenario+'(?:$|[^A-Za-z0-9-])').test(report),'legacy scenario not found in pinned report: '+x.scenario);
+    const historical=round!==state.round;
+    scenarios.push({id:x.input+'/'+(historical?'R'+round+'-':'')+x.scenario,sourceStatus:historical?'legacy-historical-proposed':'legacy-proposed',locator:file+' — '+x.locator});
+  }
+  unique(scenarios.map(x=>x.id),'source scenario inventory');
+  return {states,questions:states.flatMap(x=>x.questions),claims:states.flatMap(x=>x.claims),scenarios};
+}
+const briefFields=['hypothesis','expected','positiveControl','negativeControl','passCriteria','failCriteria','environment','evidenceRequired','dependencies','revalidation','uncertainty'];
+export function validateConsolidationDraft(d,input,inventory){
+  bound(d,'ocelle-research-consolidation-draft/v1','consolidate-author',input);
+  for(const key of ['summary','scope','nonGoals','conflictAssessment','remainingUncertainty'])str(d[key],key);
+  const cases=arr(d.cases,'proposed validation cases');
+  need(cases.length>0,'at least one proposed validation case or explicit gap');
+  const caseIds=unique(cases.map(x=>id(x.id,/^VAL-[0-9]{3}$/,'validation case')),'validation case IDs');
+  for(const x of cases){
+    str(x.scenario,'validation case scenario');str(x.reason,'validation case reason');one(x.status,['planned','uncovered'],'validation case status');
+    refs(x.questions,inventory.questions.map(q=>q.id),'case questions');need(x.questions.length,'case requires source question');
+    refs(x.claims,inventory.claims.filter(c=>x.questions.includes(c.question)).map(c=>c.id),'case claim references');
+    refs(x.scenarios,inventory.scenarios.filter(s=>x.questions.some(q=>q.split('/')[0]===s.id.split('/')[0])).map(s=>s.id),'case source scenario references');
+    if(x.status==='planned'){
+      need(x.claims.length>0,'planned case needs pinned claim references');
+      for(const field of briefFields)str(x[field],'case '+field);
+      need(normalized(x.positiveControl)!==normalized(x.negativeControl)&&normalized(x.passCriteria)!==normalized(x.failCriteria),'validation controls and criteria must discriminate');
+    }
+  }
+  unique(cases.map(x=>normalized(x.scenario)),'distinct validation cases');
+  const coverage=arr(d.questionCoverage,'source question coverage');
+  exact(coverage.map(x=>x.id),inventory.questions.map(x=>x.id),'source question inventory');
+  for(const x of coverage){
+    const q=inventory.questions.find(q=>q.id===x.id);
+    need(x.sourceStatus===q.status,'source answer status changed: '+x.id);
+    one(x.disposition,['carry','conditional','unresolved','not-used'],'question disposition');
+    need(q.status!=='unknown'||x.disposition!=='carry','unknown source answer cannot become carried fact');
+    str(x.reason,'source question disposition reason');
+    exact(arr(x.cases,'question linked cases'),cases.filter(c=>c.questions.includes(x.id)).map(c=>c.id),'question case linkage');
+  }
+  const scenarios=arr(d.scenarioCoverage,'source scenario coverage');
+  exact(scenarios.map(x=>x.id),inventory.scenarios.map(x=>x.id),'source scenario inventory');
+  for(const x of scenarios){
+    one(x.status,['planned','uncovered'],'scenario disposition');str(x.reason,'scenario disposition reason');
+    const linked=cases.filter(c=>c.scenarios.includes(x.id));exact(arr(x.cases,'scenario case links'),linked.map(c=>c.id),'scenario case linkage');
+    if(x.status==='planned')need(linked.some(c=>c.status==='planned'),'planned scenario lacks validation case');
+    else need(linked.every(c=>c.status==='uncovered'),'uncovered scenario cannot masquerade as planned');
+  }
+  const conflicts=arr(d.conflicts,'cross-input conflict inventory');
+  unique(conflicts.map(x=>{
+    const n=id(x.id,/^CONFLICT-[0-9]{3}$/,'conflict');
+    refs(x.claims,inventory.claims.map(c=>c.id),'conflict claim refs');
+    need(new Set(x.claims.map(i=>i.split('/')[0])).size>=2,'cross-input conflict must trace at least two dossiers');
+    refs(x.cases,caseIds,'conflict case refs');str(x.description,'conflicting evidence');str(x.reason,'conflict disposition reason');
+    one(x.status,['open','reconciled-by-evidence','deferred'],'conflict status');
+    return n;
+  }),'conflict IDs');
+  return [...consolidationTopics,...inventory.states.map(x=>'input/'+x.id),...inventory.questions.map(x=>x.id),...inventory.scenarios.map(x=>x.id),...caseIds,...conflicts.map(x=>x.id)];
+}
+export function renderConsolidationBrief(d,inventory){
+  const sections=['# Proposed empirical validation brief (DRAFT — no delivery authorization)',d.summary,'## Scope',d.scope,'## Non-goals',d.nonGoals,
+    '## Pinned research decisions (research acceptance only)',
+    table(['Input','Commit','Candidate digest','Authority','Original gate','Research recommendation / decision','Selected option','Unknown questions','Original freshness expiry','Reconciliation pin'],
+      inventory.states.map(s=>[s.id,s.revision,s.candidateDigest,s.authority,s.originalGate,s.decision,s.selected,s.unknown.join(', ')||'none reported',new Date(s.expires).toISOString(),s.reconciliation?s.reconciliation.revision+' / '+s.reconciliation.reviewedDigest:'—'])),
+    'Research acceptance does not ratify an ADR, authorize a validation run or deliver functionality. Revalidate changing facts and all conditional dependencies during ocelle-validate.',
+    '## Source-question dispositions',table(['Question','Original answer','Disposition','Reason','Proposed cases'],d.questionCoverage.map(x=>[x.id,x.sourceStatus,x.disposition,x.reason,x.cases.join(', ')])),
+    '## Cross-input conflicts and dependencies',d.conflictAssessment,
+    table(['ID','Status','Claims','Conflict','Disposition','Cases'],d.conflicts.map(x=>[x.id,x.status,x.claims.join(', '),x.description,x.reason,x.cases.join(', ')])),
+    '## Source scenario coverage',table(['Source scenario','Source status','Locator','Disposition','Cases','Reason'],d.scenarioCoverage.map(x=>[x.id,inventory.scenarios.find(s=>s.id===x.id).sourceStatus,inventory.scenarios.find(s=>s.id===x.id).locator,x.status,x.cases.join(', '),x.reason])),
+    '## Proposed validation cases (unexecuted)'];
+  for(const x of d.cases)sections.push('### '+x.id+' — '+x.scenario,table(['Field','Value'],[['Status',x.status],['Reason',x.reason],['Questions',x.questions.join(', ')],['Claims',x.claims.join(', ')],['Source scenarios',x.scenarios.join(', ')],...briefFields.map(k=>[k,x[k]??'—'])]));
+  sections.push('## Remaining uncertainty',d.remainingUncertainty,'Separate human authorization and the full ocelle-validate admission/design gates are required before empirical runs. No prototypes, ADRs, implementation issues or delivery are authorized.');
+  return sections.join('\n\n')+'\n';
+}
+function consolidationStatus(c,cwd){
+  c.clean();const manifest=c.json('consolidation.json'),inventory=consolidationInputs(c,cwd,manifest);
+  c.git('merge-base','--is-ancestor',manifest.base,c.head());
+  need(c.git('log','--format=%H',manifest.base+'..'+c.head(),'--',c.rel+'/consolidation.json').split('\n').length===1,'consolidation manifest must remain immutable');
+  need(!c.git('rev-list','--merges',manifest.base+'..'+c.head()),'merge in consolidation ledger');
+  need(c.git('log','--format=','--name-status','--no-renames',manifest.base+'..'+c.head()).split('\n').filter(Boolean).every(x=>x.startsWith('A\t'+c.rel+'/')),'consolidation ledger must be append-only and branch-local');
+  c.regular();
+  const allowed=['consolidation.json'],finish=s=>{need(c.tracked().every(p=>allowed.includes(p.slice(c.rel.length+1))),'unexpected or out-of-order consolidation file');return s;};
+  const result={directory:c.rel,head:c.head(),next:'consolidate-author',input_digest:c.hash(allowed),inventory};
+  if(!c.stage('consolidated-evidence.json'))return finish(result);
+  allowed.push('consolidated-evidence.json','brief.md');
+  const draft=c.json('consolidated-evidence.json'),reviewInventory=validateConsolidationDraft(draft,result.input_digest,inventory);
+  need(c.read('brief.md')===renderConsolidationBrief(draft,inventory),'generated validation brief differs from structured evidence');
+  result.next='consolidate-verify';result.input_digest=c.hash(allowed);result.review_inventory=reviewInventory;
+  if(!c.stage('consolidation-review.json'))return finish(result);
+  allowed.push('consolidation-review.json');
+  const r=c.json('consolidation-review.json');bound(r,'ocelle-research-consolidation-review/v1','consolidate-verify',result.input_digest);
+  need(r.reviewer==='verifier-vera'&&r.complete===true,'independent consolidation review incomplete');
+  exact(arr(r.coverage,'consolidation review coverage').map(x=>x.id),reviewInventory,'consolidation review inventory');
+  for(const x of r.coverage)str(x.checked,'independently checked evidence');
+  unique(arr(r.findings,'consolidation findings').map(f=>{
+    need(reviewInventory.includes(f.target),'consolidation finding target');one(f.severity,['blocking','note'],'severity');for(const k of ['finding','evidence','remedy'])str(f[k],k);return id(f.id,/^CONSOL-[0-9]{3}$/,'consolidation finding');
+  }),'consolidation finding IDs');
+  result.findings=r.findings;result.blockers=r.findings.filter(f=>f.severity==='blocking').map(f=>f.id);
+  result.next='consolidate-decision';result.reviewed_digest=c.hash(allowed);
+  if(!c.stage('consolidation-decision.json'))return finish(result);
+  allowed.push('consolidation-decision.json');const d=c.json('consolidation-decision.json');
+  need(d.schema==='ocelle-research-consolidation-decision/v1'&&d.accepted_by==='human:operator'&&d.input_digest===result.reviewed_digest&&d.authorizes_validation===false&&d.authorizes_delivery===false,'stale or over-authorized consolidation decision');
+  one(d.choice,['accept-brief','reject'],'consolidation decision');timestamp(d.decidedAt);
+  need(d.choice!=='accept-brief'||result.blockers.length===0,'cannot accept blocked consolidation');
+  result.next='complete';result.choice=d.choice;return finish(result);
+}
+function runConsolidation(c,cmd,a,cwd){
+  if(cmd==='consolidate-init'){
+    c.clean();need(a.length===1&&!existsSync(c.dir),'consolidate-init requires operator JSON in a new dossier');
+    const request=JSON.parse(a[0]),manifest={schema:'ocelle-research-consolidation/v1',branch:c.branch,slug:c.slug,base:c.head(),initializedAt:new Date().toISOString(),
+      question:request.question,inputs:request.inputs,requiredScenarios:request.requiredScenarios};
+    consolidationInputs(c,cwd,manifest);
+    c.writeCommit('consolidation.json',manifest,'docs(research): initialize validation brief consolidation');return consolidationStatus(c,cwd);
+  }
+  if(cmd==='consolidate-render'){
+    need(!a.length,'consolidate-render takes no arguments');
+    const m=c.json('consolidation.json'),inventory=consolidationInputs(c,cwd,m),draft=c.json('consolidated-evidence.json');
+    validateConsolidationDraft(draft,c.hash(['consolidation.json']),inventory);return renderConsolidationBrief(draft,inventory);
+  }
+  const s=consolidationStatus(c,cwd);
+  if(cmd==='consolidate-status'){need(!a.length,'consolidate-status takes no arguments');return s;}
+  if(cmd==='consolidate-input'){
+    need(a.length===1&&s.next===a[0]&&['consolidate-author','consolidate-verify'].includes(a[0]),'consolidation role not pending');
+    return {...s,role:a[0],files:(a[0]==='consolidate-author'?['consolidated-evidence.json','brief.md']:['consolidation-review.json']).map(p=>c.rel+'/'+p)};
+  }
+  if(cmd==='consolidate-check'){
+    need(a.length===2,'consolidate-check <role> <prior-head>');sha(a[1]);
+    need(c.git('rev-parse','HEAD^')===a[1]&&c.git('log','-1','--format=%B').includes('Signed-off-by:'),'consolidator must add one signed-off commit on prior head');
+    const expected=a[0]==='consolidate-author'&&s.next==='consolidate-verify'?['consolidated-evidence.json','brief.md']:a[0]==='consolidate-verify'&&s.next==='consolidate-decision'?['consolidation-review.json']:null;
+    need(expected,'consolidation role or stage mismatch');exact(c.git('diff','--name-status','--no-renames',a[1],'HEAD').split('\n'),expected.map(p=>'A\t'+c.rel+'/'+p),'consolidation role scope');
+    return s;
+  }
+  if(cmd==='consolidate-decide'){
+    need(a.length===2&&s.next==='consolidate-decision'&&a[0]===s.reviewed_digest,'consolidation must match independent reviewed digest');
+    const choice=one(a[1],['accept-brief','reject'],'consolidation decision');need(choice!=='accept-brief'||s.blockers.length===0,'cannot accept blocked consolidation');
+    c.writeCommit('consolidation-decision.json',{schema:'ocelle-research-consolidation-decision/v1',accepted_by:'human:operator',input_digest:a[0],choice,decidedAt:new Date().toISOString(),authorizes_validation:false,authorizes_delivery:false},'docs(research): record operator brief decision');
+    return consolidationStatus(c,cwd);
+  }
+  if(cmd==='consolidate-require-complete'){need(!a.length&&s.next==='complete','consolidation decision incomplete');return s;}
+  fail('unknown consolidation command');
+}
 export function run(args,cwd=process.cwd()){
   const [cmd,...a]=args;
   if(cmd==='decision-policy'){need(!a.length,'decision-policy takes no arguments');return researchDecisionPolicy();}
   const c=context(cwd);
   if(cmd?.startsWith('reconcile-'))return runReconciliation(c,cmd,a,cwd);
+  if(cmd?.startsWith('consolidate-'))return runConsolidation(c,cmd,a,cwd);
   if(cmd==='render-inventory'){
     need(a.length===1&&/^[1-9][0-9]*$/.test(a[0]),'render-inventory <round>');
     const manifest=c.json('mission.json');need(['ocelle-research-mission/v4','ocelle-research-mission/v5','ocelle-research-mission/v6'].includes(manifest.schema),'render-inventory requires v4+');
@@ -1038,5 +1216,5 @@ export function run(args,cwd=process.cwd()){
   return c.inspect();
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  try{const result=run(process.argv.slice(2));console.log(typeof result==='string'?result:JSON.stringify(result));}catch(e){console.error(e.message);process.exitCode=1;}
+  try{const result=run(process.argv.slice(2));if(typeof result==='string')process.stdout.write(result.endsWith('\n')?result:result+'\n');else console.log(JSON.stringify(result));}catch(e){console.error(e.message);process.exitCode=1;}
 }
