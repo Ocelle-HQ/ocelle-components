@@ -172,3 +172,29 @@ the repo tree; nothing pushed.
 
 **Verdict: mutation-fix round 3 GREEN (candidate).** The T012 tmp-tree resolution defect is fixed and its
 repro reproduced; the six unit shards' red cause is gone. CI exercises elements-browser on the next run.
+## Round 4 — scrub-line mutants (phase 2, reviewer-renata R2-1-01)
+
+CI mutation run 53310763365 (candidate 67a0c6080): **red** — 14 findings on the changed lines of
+`gates/bin/story-evidence.ts` introduced by the env-scrub pair (7f74dd40a, 67a0c6080): 9 Survived +
+5 NoCoverage at the `fullCI` capture (:244) and the post-red diagnostic condition (:301), plus 1
+CompileError (StringLiteral on :301) and 1 zero-mutant entry. The transform behaviour was already
+correct; this round adds the discriminating test and records the probes. The full `gate:mutation`
+sweep is never run locally (shared-machine OOM) — kills were verified by **individual mutant probes**
+in a disposable worktree (`/tmp/run4-mutprobe`, HEAD detached at 8b7ae2970 + this round's test,
+node_modules symlinked): apply exactly one Stryker-equivalent mutant, run
+`gates/test/story-entry.test.ts`, expect the suite to fail (mutant killed), restore.
+
+Probes (expect nonzero = killed): M1 StringLiteral `=== ""` (:244), M2 EqualityOperator `!== "1"`
+(:244), M3/M4 ConditionalExpression true/false (:244), M5/M6 ConditionalExpression true/false (:301),
+M7/M8 LogicalOperator `&&`→`||` (:301), M9 EqualityOperator `!== "invalid"` (:301), M10 `>= 0` (:301),
+M11 `<= 0` (:301) — **all 11 killed** (each probe exit 1; baseline exit 0). The CompileError mutant
+passes per gates/lib/mutation/report.ts (CompileError is the invalid category, not a finding).
+
+The new test (`gates/test/story-entry.test.ts`, "scrubs runner-only env from the vitest workers…")
+exercises replayStoryWorker in four phases: env set + expected assertions + invalid evidence →
+diagnostic emitted once with the env scrubbed before the runner; env set + no expected assertions →
+no diagnostic (and re-set per phase — the worker's own scrub deletes the vars from the shared
+process env); env absent → no diagnostic; env set + valid evidence → no diagnostic.
+
+Checks: `node gates/bin/typecheck.ts` clean; `story-entry.test.ts` 33/33 passed.
+No existing test was weakened, skipped, deleted or loosened. `pnpm-lock.yaml` untouched.

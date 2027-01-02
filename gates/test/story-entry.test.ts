@@ -409,3 +409,76 @@ it("replays a direct assertion when neither the expected nor reported evidence n
     });
   });
 });
+
+it("scrubs runner-only env from the vitest workers and emits the full-CI diagnostic only with expected assertions", async () => {
+  await workingTree(async (root) => {
+    const saved = {
+      ci: process.env.OCELLE_STORY_FULL_CI, dir: process.env.SPECIFY_FEATURE_DIRECTORY,
+      noPersist: process.env.SPECIFY_FEATURE_NO_PERSIST,
+    };
+    const seen: (readonly (string | undefined)[])[] = [];
+    const logs: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      logs.push(args.map(String).join(" "));
+    });
+    const restore = (): void => {
+      if (saved.ci === undefined) delete process.env.OCELLE_STORY_FULL_CI; else process.env.OCELLE_STORY_FULL_CI = saved.ci;
+      if (saved.dir === undefined) delete process.env.SPECIFY_FEATURE_DIRECTORY; else process.env.SPECIFY_FEATURE_DIRECTORY = saved.dir;
+      if (saved.noPersist === undefined) delete process.env.SPECIFY_FEATURE_NO_PERSIST; else process.env.SPECIFY_FEATURE_NO_PERSIST = saved.noPersist;
+    };
+    const setRunnerEnv = (): void => {
+      process.env.OCELLE_STORY_FULL_CI = "1";
+      process.env.SPECIFY_FEATURE_DIRECTORY = "specs/001-story";
+      process.env.SPECIFY_FEATURE_NO_PERSIST = "1";
+    };
+    const wrap = (discover: WorkerContext["globTestSpecifications"], run: WorkerContext["runTestSpecifications"]): WorkerRunner =>
+      vi.fn<WorkerRunner>((_workerRoot, operation) => {
+        seen.push([process.env.OCELLE_STORY_FULL_CI, process.env.SPECIFY_FEATURE_DIRECTORY, process.env.SPECIFY_FEATURE_NO_PERSIST]);
+        return operation({ globTestSpecifications: discover, runTestSpecifications: run });
+      });
+    const diagnostics = (): string[] => logs.filter((line) => line.startsWith("post-red diagnostic (not a verdict): "));
+    try {
+      const failed = report(root, { state: "failed", errors: [{ name: "Error", message: "boom" }] });
+      const passed = report(root, { state: "passed", errors: undefined });
+      setRunnerEnv();
+      const first = workerFixture(root, { mode: "red", expected: [assertion] }, [failed]);
+      first.discover.mockResolvedValueOnce([first.spec]);
+      await replayStoryWorker(root, first.input, first.output, wrap(first.discover, first.run));
+      expect(seen).toEqual([[undefined, undefined, undefined]]);
+      expect(JSON.parse(storyFiles.read(first.output)) as unknown).toMatchObject({
+        evidence: { status: "invalid", problem: "non-assertion error in " + file + ": " + test },
+      });
+      expect(diagnostics()).toHaveLength(1);
+      expect(diagnostics()[0]).toContain("non-assertion error");
+      logs.length = 0;
+      seen.length = 0;
+      setRunnerEnv();
+      const second = workerFixture(root, { mode: "red", expected: [] }, [failed]);
+      second.discover.mockResolvedValueOnce([second.spec]);
+      await replayStoryWorker(root, second.input, second.output, wrap(second.discover, second.run));
+      expect(seen).toEqual([[undefined, undefined, undefined]]);
+      expect(JSON.parse(storyFiles.read(second.output)) as unknown).toMatchObject({ evidence: { status: "invalid" } });
+      expect(diagnostics()).toEqual([]);
+      logs.length = 0;
+      seen.length = 0;
+      restore();
+      const third = workerFixture(root, { mode: "red", expected: [assertion] }, [failed]);
+      third.discover.mockResolvedValueOnce([third.spec]);
+      await replayStoryWorker(root, third.input, third.output, wrap(third.discover, third.run));
+      expect(JSON.parse(storyFiles.read(third.output)) as unknown).toMatchObject({
+        evidence: { status: "invalid", problem: "non-assertion error in " + file + ": " + test },
+      });
+      expect(diagnostics()).toEqual([]);
+      logs.length = 0;
+      setRunnerEnv();
+      const fourth = workerFixture(root, { mode: "red", expected: [assertion] }, [passed]);
+      fourth.discover.mockResolvedValueOnce([fourth.spec]);
+      await replayStoryWorker(root, fourth.input, fourth.output, wrap(fourth.discover, fourth.run));
+      expect(JSON.parse(storyFiles.read(fourth.output)) as unknown).toMatchObject({ evidence: { status: "green" } });
+      expect(diagnostics()).toEqual([]);
+    } finally {
+      log.mockRestore();
+      restore();
+    }
+  });
+});
