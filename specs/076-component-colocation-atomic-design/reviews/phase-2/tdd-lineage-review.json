@@ -1,0 +1,306 @@
+{
+  "schema": "ocelle-tdd-lineage-review/v1",
+  "reviewer": "tester-timmy",
+  "phase": 2,
+  "head": "67a0c6080e0d93596f5c9e6cbcc5251bce41795d",
+  "lineage_digest": "e942ca5fd92a678fd7338e8089388cfc33e2bf6779c42b59871f0e772a7386ad",
+  "verdict": "approved",
+  "coverage": [
+    {
+      "id": "mapping:phase:0",
+      "checked": "red assertion text vs current test identity for \"flattenForBuild > stages today's flat tree unchanged: every src module is staged byte-identically and no styles file exists\": byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:398 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:1",
+      "checked": "red assertion text vs current test identity for \"flattenForBuild > records the R-13 census on today's staged output: 50 combined + 2 standalone styled elements, form-input unstyled with doc-only @csspart\": byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:413 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:2",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > reconstructs a combined-import element exactly from its @ocelle-styles-record and stages neither the styles file nor the barrel': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:427 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:3",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > re-inserts the standalone css import at its anchor (dialog shape)': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:438 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:4",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > re-inserts the anchored interactiveStyles and sheet blocks before their anchor (pill-tag shape)': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:446 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:5",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > stages the unstyled element with its specifiers rewritten only (form-input shape: doc-only @csspart, no styles file)': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:459 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:6",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > rewrites every post-migration specifier form to the staged sibling: both shared forms, the sibling barrel, both shared-to-component forms': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:483 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:7",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > throws a basename collision across the staged set': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:511 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:8",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > fails loudly on a record mismatch: an anchor absent from the element, a missing styles import, a missing record header': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:516 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:9",
+      "checked": "red assertion text vs current test identity for 'flattenForBuild > throws an unmapped relative specifier that resolves to no staged module': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:530 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:10",
+      "checked": "red assertion text vs current test identity for \"fixupMapSources > rewrites every emitted map's sources to the real source path and leaves the rest of the map byte-intact\": byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:741 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "mapping:phase:11",
+      "checked": "red assertion text vs current test identity for 'fixupMapSources > throws when a map sources entry matches no staged module': identical obligation; assertion reformatted to multi-line expect, same call+matcher (documented mutation-kill strengthening); source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:756 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor; red single-line form at a9bae7534:451 vs current multi-line block flatten.test.ts:755-756, same fixupMapSources call and /no staged module/ matcher"
+    },
+    {
+      "id": "mapping:phase:12",
+      "checked": "red assertion text vs current test identity for 'main > stages with exit 0, fixes the maps with exit 0, and exits non-zero on a transform error or a bad argument': byte-identical assertion text since recorded red; only line shifted; source text verified present at recorded line in mapped file",
+      "proof": "flatten.test.ts:814 contains source.text (trimmed match verified); red commit a9bae75345335c7fe4ca265f1c4c1e06c0b6df09 adds the same assertion; blob 55c3e082aba1fcbab7426e3618713590a14f20d3 of packages/elements/test/node/flatten.test.ts matches descriptor"
+    },
+    {
+      "id": "additional:scaffold:0",
+      "checked": "scaffold-lane failure identity recorded: test \"flattenForBuild > never stages a non-TypeScript file or a tree below a component's direct children\" failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:542",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 never stages a non-TypeScript file or a tree below a component's direct children' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:542 source text verified"
+    },
+    {
+      "id": "additional:scaffold:1",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > throws on a component-tier file that is not a component module path' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:547",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 throws on a component-tier file that is not a component module path' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:547 source text verified"
+    },
+    {
+      "id": "additional:scaffold:2",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > throws on a module below src/shared' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:552",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 throws on a module below src/shared' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:552 source text verified"
+    },
+    {
+      "id": "additional:scaffold:3",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > throws on a file below an unknown src directory' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:557",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 throws on a file below an unknown src directory' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:557 source text verified"
+    },
+    {
+      "id": "additional:scaffold:4",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > names both sources and their separator in the basename collision error' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:571",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 names both sources and their separator in the basename collision error' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:571 source text verified"
+    },
+    {
+      "id": "additional:scaffold:5",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > returns the staged modules sorted by staged path whatever the directory order' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:584",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 returns the staged modules sorted by staged path whatever the directory order' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:584 source text verified"
+    },
+    {
+      "id": "additional:scaffold:6",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > sorts staged modules by staged path when directory order is the reverse of leaf order' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:597",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 sorts staged modules by staged path when directory order is the reverse of leaf order' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:597 source text verified"
+    },
+    {
+      "id": "additional:scaffold:7",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly when the styles record is not valid JSON' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:605",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly when the styles record is not valid JSON' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:605 source text verified"
+    },
+    {
+      "id": "additional:scaffold:8",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly on an invalid record import field' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:610",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly on an invalid record import field' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:610 source text verified"
+    },
+    {
+      "id": "additional:scaffold:9",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly on an invalid record mode field' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:621",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly on an invalid record mode field' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:621 source text verified"
+    },
+    {
+      "id": "additional:scaffold:10",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly on an invalid record anchor field' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:632",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly on an invalid record anchor field' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:632 source text verified"
+    },
+    {
+      "id": "additional:scaffold:11",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly on an invalid record fragments field' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:639",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly on an invalid record fragments field' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:639 source text verified"
+    },
+    {
+      "id": "additional:scaffold:12",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly on an invalid record anchored field' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:662",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly on an invalid record anchored field' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:662 source text verified"
+    },
+    {
+      "id": "additional:scaffold:13",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly when a recorded fragment identifier is absent from the element' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:685",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly when a recorded fragment identifier is absent from the element' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:685 source text verified"
+    },
+    {
+      "id": "additional:scaffold:14",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > replaces every occurrence of a recorded fragment identifier (twice-identifier shape)' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:700",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 replaces every occurrence of a recorded fragment identifier (twice-identifier shape)' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:700 source text verified"
+    },
+    {
+      "id": "additional:scaffold:15",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix)' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:707",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix)' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:707 source text verified"
+    },
+    {
+      "id": "additional:scaffold:16",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > restages into an existing staging directory, replacing its previous contents' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:718",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 restages into an existing staging directory, replacing its previous contents' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:718 source text verified"
+    },
+    {
+      "id": "additional:scaffold:17",
+      "checked": "scaffold-lane failure identity recorded: test 'flattenForBuild > fails loudly when the restore anchor is not unique (repeated-anchor shape)' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:726",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 fails loudly when the restore anchor is not unique (repeated-anchor shape)' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:726 source text verified"
+    },
+    {
+      "id": "additional:scaffold:18",
+      "checked": "scaffold-lane failure identity recorded: test \"fixupMapSources > defaults the staging and dist directories to the package's .staging and dist\" failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:767",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 defaults the staging and dist directories to the package's .staging and dist' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:767 source text verified"
+    },
+    {
+      "id": "additional:scaffold:19",
+      "checked": "scaffold-lane failure identity recorded: test 'fixupMapSources > touches only the .js.map files in dist and leaves the sibling module alone' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:782",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 touches only the .js.map files in dist and leaves the sibling module alone' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:782 source text verified"
+    },
+    {
+      "id": "additional:scaffold:20",
+      "checked": "scaffold-lane failure identity recorded: test 'fixupMapSources > throws when an emitted map has no sources array' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:800",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 throws when an emitted map has no sources array' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:800 source text verified"
+    },
+    {
+      "id": "additional:scaffold:21",
+      "checked": "scaffold-lane failure identity recorded: test \"main > --fixup-maps rewrites the emitted map's sources, not merely a staging pass\" failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:833",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 --fixup-maps rewrites the emitted map's sources, not merely a staging pass' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:833 source text verified"
+    },
+    {
+      "id": "additional:scaffold:22",
+      "checked": "scaffold-lane failure identity recorded: test 'main > stages into the --staging-dir path named in argv' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:842",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 stages into the --staging-dir path named in argv' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:842 source text verified"
+    },
+    {
+      "id": "additional:scaffold:23",
+      "checked": "scaffold-lane failure identity recorded: test 'main > exits 2 naming the missing --staging-dir path on stderr' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:856",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 exits 2 naming the missing --staging-dir path on stderr' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:856 source text verified"
+    },
+    {
+      "id": "additional:scaffold:24",
+      "checked": "scaffold-lane failure identity recorded: test 'main > names an unknown argument on stderr' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:869",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 names an unknown argument on stderr' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:869 source text verified"
+    },
+    {
+      "id": "additional:scaffold:25",
+      "checked": "scaffold-lane failure identity recorded: test 'main > names a transform error on stderr with the flatten-for-build prefix and a trailing newline' failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:884",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 names a transform error on stderr with the flatten-for-build prefix and a trailing newline' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:884 source text verified"
+    },
+    {
+      "id": "additional:scaffold:26",
+      "checked": "scaffold-lane failure identity recorded: test \"main > defaults the package directory to the script's own package and reports the staged count on stdout\" failed as an assertion failure on the scaffold repro lane (40 failed / 0 bare errors); assertion at flatten.test.ts:900",
+      "proof": "local-scaffold-repro.log line list: '\u00d7 defaults the package directory to the script's own package and reports the staged count on stdout' present (log summary: Test Files 1 failed, Tests 40 failed (40), 40 AssertionError entries, 0 Uncaught/bare); flatten.test.ts:900 source text verified"
+    },
+    {
+      "id": "file:gates/test/ci-workflow.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/ci-workflow.test.ts == 77931759fdd392ff3fca96ffe66ae17839c1bbc8 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/config-copies.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/config-copies.test.ts == b926f395bbfa8e63ea57b07cc11e90f70400a631 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/appended/.specify/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/appended/.specify/extensions/story/story-config.yml == bf68dc55e413a73a27722e5e7f2785f19495bb84 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/appended/tooling/speckit/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/appended/tooling/speckit/extensions/story/story-config.yml == 68b188b795dc4f79c4c394aafa2fc672dc8c32ba (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/differ/.specify/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/differ/.specify/extensions/story/story-config.yml == eab6536abcd3c4320b48859195e3cce4673cfbc1 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/differ/tooling/speckit/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/differ/tooling/speckit/extensions/story/story-config.yml == 16c8638c9db74e511c12f8d129dc9ba273e11edb (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/equal/.specify/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/equal/.specify/extensions/story/story-config.yml == eab6536abcd3c4320b48859195e3cce4673cfbc1 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/equal/tooling/speckit/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/equal/tooling/speckit/extensions/story/story-config.yml == eab6536abcd3c4320b48859195e3cce4673cfbc1 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/config-copies/no-pathspec/tooling/speckit/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/config-copies/no-pathspec/tooling/speckit/extensions/story/story-config.yml == eab6536abcd3c4320b48859195e3cce4673cfbc1 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/.specify/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/.specify/extensions/story/story-config.yml == c34e6a921056e2556ff501dfb335599297f3f87b (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/tooling/speckit/extensions/story/story-config.yml",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/tooling/speckit/extensions/story/story-config.yml == c34e6a921056e2556ff501dfb335599297f3f87b (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/integration/story-legacy-replay.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/integration/story-legacy-replay.test.ts == f643b295376777aeb030acd075753dea75b5227d (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/integration/story-redaction.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/integration/story-redaction.test.ts == ef4a272ff03654547b0feef9855c929ce235e302 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/integration/story-replay-setup.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/integration/story-replay-setup.test.ts == 71f488e276101c9fb6dd6b43a3aeebef91c5da57 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/integration/test-workflow-evidence.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/integration/test-workflow-evidence.test.ts == 9b2bb7b034420261673e44f837fa23e3731081bf (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/story-cache.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/story-cache.test.ts == 0cc9bd3fdaa6e8f64f06b1d034a72cf2fbea76b8 (descriptor blob verified)"
+    },
+    {
+      "id": "file:gates/test/story-lineage.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:gates/test/story-lineage.test.ts == 80f8af1bff5139aace999ed4efbc310db41eb3e2 (descriptor blob verified)"
+    },
+    {
+      "id": "file:packages/elements/test/browser/global-setup.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:packages/elements/test/browser/global-setup.ts == 4a153b027f1ed65a26a9648bf548a9a3460a888d (descriptor blob verified)"
+    },
+    {
+      "id": "file:packages/elements/test/node/flatten.test.ts",
+      "checked": "test-file inventory membership: path appears in independently recomputed git diff base..candidate sorted list and equals descriptor testFiles entry",
+      "proof": "git rev-parse 67a0c6080:packages/elements/test/node/flatten.test.ts == 55c3e082aba1fcbab7426e3618713590a14f20d3 (descriptor blob verified)"
+    }
+  ],
+  "findings": []
+}
