@@ -690,14 +690,14 @@ describe("flattenForBuild", () => {
   it("replaces every occurrence of a recorded fragment identifier (twice-identifier shape)", () => {
     const dir = fixturePackage(twiceFixture(TWICE_RECORD));
     const staging = join(dir, ".staging");
-    let thrown: unknown;
+    flattenForBuild({ packageDir: dir, stagingDir: staging });
+    let staged: string;
     try {
-      flattenForBuild({ packageDir: dir, stagingDir: staging });
+      staged = stagedText(staging, "src/ocelle-twice.ts");
     } catch (error) {
-      thrown = error;
+      staged = `unexpected error: ${String(error)}`;
     }
-    expect(thrown).toBeUndefined();
-    expect(stagedText(staging, "src/ocelle-twice.ts")).toEqual(TWICE_BASELINE);
+    expect(staged).toEqual(TWICE_BASELINE);
   });
 
   it("reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix)", () => {
@@ -712,6 +712,7 @@ describe("flattenForBuild", () => {
     const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
     const staging = join(dir, ".staging");
     flattenForBuild({ packageDir: dir, stagingDir: staging });
+    mkdirSync(join(staging, "src"), { recursive: true });
     writeFileSync(join(staging, "src/stray.ts"), "export const stray = 1;\n");
     flattenForBuild({ packageDir: dir, stagingDir: staging });
     expect(walkTs(staging)).toEqual(["src/browser.ts", "src/control.ts", "src/index.ts", "src/ocelle-alpha.ts"]);
