@@ -1,0 +1,78 @@
+{
+  "schema": "ocelle-design-regression/v1",
+  "reviewer": "reviewer-renata",
+  "complete": true,
+  "round": 1,
+  "head": "bfcc8dc470a324e177e96c2042b515694d5f067d",
+  "input_digest": "abad94e7df8e05ef9f4633682f4fcd7b3385d0499977e09d017d187220b721dc",
+  "topics": [
+    {
+      "id": "impact-completeness",
+      "assessment": "checked",
+      "evidence": "Independently traced the pinned base (1010cd62) consumer graph: 18 static element->element edges + 12 side-effect element imports (11 element-file + overlay->icon), no upward edges, no cycles; the 22 shared vs 14 private-helper module split matches R-07 (every helper single-importer, every shared multi-importer or internal base); test routing (6 vitest projects, 3 dual-basename touch pairs harness/data-table/tooltip), gate registration surface (18 gates in gates.json with plantForm, plants-robustness.test.ts:186 pin {others:16,plants:39}, lib/registry.ts fr020=18), and story identity (45 element-owned stories + 9 non-element) are all covered by the 34 IMP + 11 INV obligations; spot-verified cited anchors: manifest.ts:297 non-recursive readdirSync / :314-316 dirname==='src' / :398 throw, story-evidence.ts:302/:329 storybook/stories-only path model, config-copies.ts:12 any-depth test pathspec, test-shards.ts:30-31 [project,file] identity. Nuance: test/browser/serve.ts is named by test-classification.md as a same-wave update but carries no dedicated IMP line; its missing writer is tracked as REG-003."
+    },
+    {
+      "id": "baseline-compatibility",
+      "assessment": "checked",
+      "evidence": "T003 (phase 1, before any destructive move, which start in phase 4) captures the dist file listing + hashes, custom-elements.json hash, story ID set and vitest plan as the baseline-fixtures fact; the fact is wired to every checkpoint and to T010/T013/T017/T020/T021/T035/T043; quickstart section 1 capture is runnable at the pinned base (dist/ is gitignored, so listing+hash is the comparison surface, PLAN-FRESH-1-008); T021's P-2b staged-dist byte-identity is the pre-W4+ stop condition; each wave gate (T022/T025/T028/T031/T034/T041) compares post-move state against the pre-move captures. No baseline consumer reads post-move state and no capture is scheduled after a move."
+    },
+    {
+      "id": "gate-contracts",
+      "assessment": "checked",
+      "evidence": "Six-place gate registration verified against the tree (gates/test/fixtures/registry/gates.json 18 gates, plants-robustness.test.ts:186, lib/registry.ts:22-46, ci.yml:58 shard count 6, 19 root gate:* scripts, registry checkRegistry); T040's writes declare all six registration places; the gate rule set (architecture-gate.md: placement|barrel-missing|private-import|upward-dependency|undocumented-edge|cycle|duplicate-basename|registry-missing) matches the data-model ArchitectureFinding rows and T038's test list; red->green ordering T019->T020, T023->T024, T026->T027, T029->T030, T032->T033, T038->T039 is declared and dependency-consistent; red tasks' same-wave invalidation writes (T019/T023/T026/T029: test-evidence.ts, global-setup.ts, index.ts) match their task text. Note: the registry DATA error is a task-specification defect tracked under task-coverage (REG-001); the gate rule contract itself is sound."
+    },
+    {
+      "id": "feasibility-proof",
+      "assessment": "checked",
+      "evidence": "RISK-001 (P-1 staging-flatten), RISK-002 (P-3 manifest recursive discovery) and RISK-004 (P-5 co-located stories) probe records: status passed, mode local, base=head=1010cd62 (a real local commit, trivially a descendant of the declared base), exit 0, toolchain caveats honest (node v22.22.2 local vs pinned 26.13.0 - noted), isolation documented (disposable worktree / synthetic temp fixtures; no repo code executed or modified); evidence receipts exist and are complete (contracts/probe-evidence/p1-staging-flatten.md, p3-manifest-recursive-discovery.md, p5-colocated-stories.md - question/method/commands/expected/observed all present). RISK-003 (P-4 navigation) is negative -> operator freeze recorded in spec FR-020 + storybook-identity.md section Navigation (p4-storybook-navigation.md exists). Low-risk assumptions spot-verified against source: RISK-005 basename uniqueness (91 src files; the staged set preserves names), RISK-008 any-depth pathspec, RISK-010 shard identity, RISK-011 @storybook/html-vite 10.6.5 pinned at storybook/package.json:13. P-2a/P-2b are correctly planned as in-contract wave probes (T013/T021), not design-phase evidence."
+    },
+    {
+      "id": "task-coverage",
+      "assessment": "unknown",
+      "finding": "REG-001",
+      "evidence": "Structure verified mechanically and semantically: 47 tasks; 35 requirementProofs = FR-001..028 + SC-001..007 exact, owners cover ids, every verify is the owner or a transitive dependent; 45 assuranceTasks = the 45 DA obligation ids (11 INV + 34 IMP) exactly; 10 checkpoints each after a phase's final task (T009/T014/T018/T022/T025/T028/T031/T034/T041/T047); fact graph coherent (pinned-base-flat-layout true at base, invalidated by T020, never required after); all 365 moves have sources tracked at base with both endpoints in the owning task's writes and no duplicate destinations. But four blocking defects make the traced task specifications incomplete or contradictory: REG-001 (T001 registry edge list contradicts R-02/data-model/observed graph and no later task writes architecture.json), REG-002 (T033 declares 54 stale writes and none of the 99 actual rewrite targets), REG-003 (seven same-wave invalidated config/pin files named by the contracts have no writer task), REG-004 (move-wave importer-rewrite targets phantom/missing in T020/T024/T027/T030)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "REG-001",
+      "severity": "HIGH",
+      "mandatory": true,
+      "route": "tasks",
+      "obligation": "spec.md FR-009/FR-023 + data-model.md LayerRegistry invariant: every non-intra-component edge is listed in the registry and the gate fails on any undocumented edge (research.md R-02 registry seeds).",
+      "claim": "T001's registry edge enumeration contradicts the approved design and the pinned tree, and no later task writes packages/elements/architecture.json - followed literally, the W8 architecture gate's undocumented-edge rule fires on the conforming tree, making T041 red and SC-003/FR-023 unachievable as scheduled.",
+      "evidence": "tasks.md T001 lists sameLayer={app-shell->nav-item; nav-item->tooltip; pill-tag->tooltip}, skipLayer={top-bar->brand-mark; top-bar->icon}. research.md R-02, data-model.md LayerRegistry seeds and the independently computed base graph all give sameLayer={app-shell->context-sidebar, app-shell->top-bar, nav-item->tooltip, pill-tag->tooltip}, skipLayer={app-shell->nav-item, workflow-canvas->workflow-node, top-bar->brand-mark, top-bar->icon}, sharedBoundaries={overlay->ocelle-icon}. T001 drops two same-layer edges (app-shell->context-sidebar, app-shell->top-bar) and one skip edge (workflow-canvas->workflow-node) and misfiles app-shell->nav-item as same-layer. Only T001 writes architecture.json; T004 writes only reviews/phase-1/edge-reconciliation.md, so its 'resolve discrepancies' has no declared write path. architecture-gate.md's undocumented-edge rule then fires on the three missing edges at T039/T041.",
+      "remedy": "Correct T001's enumeration to the R-02/data-model seeds before W1, or declare packages/elements/architecture.json as a T004 write reconciled against the observed graph."
+    },
+    {
+      "id": "REG-002",
+      "severity": "HIGH",
+      "mandatory": true,
+      "route": "tasks",
+      "obligation": "design-contract.md literal write-scope declaration + design-assurance.md exact-write-scopes verification; tasks.md T033's own mandate: 'rewrite every component->shared specifier to the final ../../../shared/<n>.ts form same wave'.",
+      "claim": "T033 (W7S shared-module move) declares 54 stale writes (53 src/ocelle-*.ts + src/lane-count.ts, all relocated by T020/T024/T027 before phase 8 and nonexistent at T033) and none of the 99 actual rewrite targets, so its own same-wave rewrite mandate is inexecutable under the declared scope and gate:typecheck (root tsconfig include **/*.ts) goes red at T034.",
+      "evidence": "T033's 98 writes = 22 shared sources + 22 destinations + 53 flat src/ocelle-*.ts + src/lane-count.ts. The actual rewrite targets, computed from the base import graph: 53 src/components/<layer>/<short>/ocelle-<short>.ts (each imports ./define.ts), src/components/organisms/workflow-lane/lane-count.ts, 17 relocated element-owned tests, and 28 shared-owned test-infrastructure files (test/control.test.ts, define.test.ts, live-timing*.ts, announcer*.ts, roving*.ts, selection.test.ts, slot-state.test.ts, status.test.ts, tiers.test.ts, overflow-region*.ts, plants.test.ts, in-process.ts, focusable-details.test.ts, node/manifest.test.ts, browser/driver.ts, browser/plants-entry.ts, scenarios/driver.ts, fixtures/*). The mechanical validator passes because it checks move endpoints only.",
+      "remedy": "Replace the 54 stale writes with the 99 inventory-derived rewrite targets; the task text already mandates the rewrite, only the declared scope is wrong."
+    },
+    {
+      "id": "REG-003",
+      "severity": "HIGH",
+      "mandatory": true,
+      "route": "tasks",
+      "obligation": "research.md R-08 same-wave contract + test-classification.md section Glob changes ('same wave as the moves they govern') + storybook-identity.md same-wave update lists; spec.md FR-021/FR-022 (environment preservation; no moved file blanket-exempted from gates).",
+      "claim": "Seven same-wave invalidated files named by the design's own contracts have no writer task: the W4+ move waves cannot route co-located tests (vitest globs), serve moved fixture pages (serve.ts) or lint co-located test-only helpers (eslint.test.config.ts), and the W8 story wave's pin tests go red with no declared fix (main.test.ts, readme.test.ts, story-legacy-inputs.test.ts, test-workflow-evidence.test.ts).",
+      "evidence": "No task's writes include: vitest.config.ts (test-classification.md mandates elements exclude += component-dir test patterns and project includes += suffix patterns; the current exclude covers only test/{node,build,browser,browser-file}, so W4 co-located .csp/.touch/.file tests route to the 'elements' project -> wrong environment -> R-09 reconciliation exit 1); packages/elements/test/browser/serve.ts (:43 fixtures const, :90 cpSync serves test/browser/fixtures wholesale; W4 moves its html fixtures - e.g. test/browser/brand-mark.test.ts:35 opens brand-mark.html -> 404); eslint.test.config.ts:18-20 files pattern (co-located *.scenarios.ts and component fixtures silently leave test-lint scope - first scenario move is T020); storybook/test/unit/main.test.ts:11 pins stories=[\"../stories/*.stories.ts\"] (T035 extends the main.ts glob -> red; storybook-identity.md names the re-pin); storybook/test/unit/readme.test.ts:20 pins the README story-location line (T035 rewrites the README -> red); gates/test/story-legacy-inputs.test.ts + gates/test/integration/test-workflow-evidence.test.ts (story-evidence same-wave tests; storybook-identity.md names all three; T037 declares only story-phase.test.ts).",
+      "remedy": "Add the missing writes to the owning tasks: vitest.config.ts + serve.ts to each move wave's red task (alongside global-setup.ts/test-evidence.ts) or to the green task; eslint.test.config.ts to T019/T020 (first co-located scenario); main.test.ts + readme.test.ts to T035; story-legacy-inputs.test.ts + test-workflow-evidence.test.ts to T037."
+    },
+    {
+      "id": "REG-004",
+      "severity": "HIGH",
+      "mandatory": true,
+      "route": "tasks",
+      "obligation": "design-contract.md literal write-scope declaration + design-assurance.md exact-write-scopes verification; tasks.md T020's own mandate 'rewrite every W4 importer specifier same wave' and 'surviving files' ../src/ specifiers per the T002 owner split'; R-02 precedence 3 sibling-barrel form.",
+      "claim": "Move-wave tasks declare phantom importer writes and omit the real rewrite targets: T020 declares 9 nonexistent src/<short>.ts importer files instead of the real src/ocelle-<short>.ts files, omits src/ocelle-workflow-canvas.ts (named in T020's own text) and the 26 surviving test/fixture importers; T024/T027 declare phantom src/{nav-item,pill-tag,app-shell}.ts and omit src/ocelle-app-shell.ts (the surviving app-shell->nav-item / app-shell->drawer importer, flat until T030); T030 declares a phantom src/app-shell.ts (its real target is covered by the ocelle-app-shell.ts move). Followed literally, stale specifiers to moved files make gate:typecheck red at the wave gate.",
+      "evidence": "T020's writes include src/{listbox,segmented-choice,tabs,copy-field,disclosure,event-timeline,evidence-chain,facts,top-bar}.ts - none exist at base (the real importers are src/ocelle-<same>.ts; all 9 edges verified in the base graph) while src/ocelle-copy-field.ts, ...-disclosure.ts, ...-event-timeline.ts, ...-evidence-chain.ts, ...-facts.ts, ...-listbox.ts, ...-segmented-choice.ts, ...-tabs.ts, ...-top-bar.ts and ...-workflow-canvas.ts are absent from writes. Surviving importers absent too: test/consumers.test.ts:2-4 (ocelle-metric/pill-tag/status-indicator), test/control.test.ts:3-4 (ocelle-button/icon), test/driver.test.ts:2 (ocelle-icon), test/plants.test.ts:5-6 (ocelle-form-input/notice), test/define.test.ts:4-7 (type imports of moving atoms), test/tooltip.test.ts:3-6, test/pill-tag.test.ts:3-4, plus 19 more (browser/link-subpixel.test.ts, browser/workflow-canvas.test.ts, fixtures/notice-plants.ts, ...). T024/T027 phantom-vs-missing app-shell imports verified against the base graph (app-shell->nav-item, app-shell->drawer edges). The validator passes because it checks move endpoints only.",
+      "remedy": "Replace the phantom paths with the real per-wave rewrite targets derived from the T002 inventory + base edge graph: T020 += src/ocelle-{listbox,segmented-choice,tabs,copy-field,disclosure,event-timeline,evidence-chain,facts,top-bar,workflow-canvas}.ts and the 26 surviving importer files; T024/T027 += src/ocelle-app-shell.ts; drop the redundant phantoms (T024's nav-item/pill-tag rewrites ride their moves; T030 is covered by the move)."
+    }
+  ]
+}

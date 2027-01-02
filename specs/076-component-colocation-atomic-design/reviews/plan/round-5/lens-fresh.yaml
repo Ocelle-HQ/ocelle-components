@@ -1,0 +1,39 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 5,
+  "lens": "fresh",
+  "input_digest": "dee8bdecd467fd3b05d9403df18c27304ae7044b41cf7ccb94e8d4b765948d11",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-5-001",
+      "severity": 2,
+      "title": "design-assurance.json's impact array still carries pre-split 'P-2' probe attributions after the round-2 split: IMP-005's live verification field ties the pack-listing check to '(P-2, W2)', where research.md defines it under P-2b (pre-W4, migrated tree)",
+      "evidence": [
+        {"artifact": "design-assurance.json:189 (IMP-005, public-api, verification) — \"pnpm pack --dry-run listing unchanged (P-2, W2); pack.test.ts passes.\"; design-assurance.json:213-214 (IMP-003) — 'the bundle is excluded from P-2 byte-comparison (PLAN-FRESH-1-008)' in both decisionEvidence and the live verification field"},
+        {"artifact": "research.md:202-210 (R-03, probes P-2a/P-2b) — the pack-listing comparison is defined under P-2b: 'byte-compare the staged dist/ set …; the browser bundle is asserted … not byte-compared …; `pnpm pack --dry-run` listing compared. P-2b red blocks the W4+ moves.' P-2a (wave W2, unmigrated tree) is defined only as 'staging of today's flat tree must reproduce today's dist/ exactly' — no pack-listing comparison; contracts/build-mechanism.md:56-67 carries the P-2a/P-2b split and §Failure maps 'P-2b red ⇒ waves W4+ are blocked'"},
+        {"artifact": "design-assurance.json:135 (INV-001) and :205 (discovery) already carry the corrected 'P-2a/P-2b … (PLAN-FRESH-2-004)' wording — the round-3 PLAN-ARCHITECTURE-3-002 fix restated assumptionScope and discovery but did not propagate the split into the impact array, leaving the file internally contradictory"},
+        {"code": "git grep -rn 'P-2[^ab]' outside reviews/ at HEAD: design-assurance.json:189/:213/:214 (this finding) + contracts/probe-evidence/p1-staging-flatten.md:49/:122 (historical round-1/2 record text already carrying the Round-4 annotation — fine); jq of IMP-005 confirms the stale field verbatim; gates/gates.json @ 1010cd62 unchanged by this class of fix. Not flagged in any prior round: round-3 verify-1 and round-4 verify carried-observation lists name the <l>/<t> shorthand, P-1 receipt internals, the R-13 count and round-1 residuals (IMP-019, ARCH-1-005) — not the impact array"}
+      ],
+      "claim": "An implementer following IMP-005's verification field runs `pnpm pack --dry-run` at W2 on the unmigrated tree, where the listing is trivially unchanged (nothing has moved yet) — the migration-sensitive pack check lives at P-2b, pre-W4. The field references a probe id that no longer exists (split into P-2a/P-2b in round 2) and the wave whose probe definition does not include the check, so the evidence chain for FR-015/SC-002 names the wrong wave for a stop-condition-relevant check ('P-2b red ⇒ waves W4+ are blocked'). Same class as PLAN-ARCHITECTURE-3-002 (stale P-2 body in design-assurance.json, sev 2) and PLAN-FRESH-4-003 (stale P-2 attribution in a live stop-condition field, sev 2): residual compound drift of a prior remediation that stopped at the fields it happened to touch.",
+      "remedies": [
+        "Restate design-assurance.json:189 to \"pnpm pack --dry-run listing unchanged (P-2b, pre-W4); pack.test.ts passes.\" and align :213-214 to 'P-2a/P-2b byte-comparison', keeping the PLAN-FRESH-1-008 provenance; leave the p1-receipt historical text untouched (Round-4 annotation pattern)"
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-5-002",
+      "severity": 1,
+      "title": "Stale '18 gates' counts describe the post-W8 CI state where gates.json carries 19 entries: quickstart §4 ('all 18 gates … incl. the new architecture plants') and research R-11 ('full 18-gate suite' on PR #178)",
+      "evidence": [
+        {"artifact": "quickstart.md:57 (§4) — \"The PR's `ci.yml` run is the authority: all 18 gates incl. `visual` … `plants` (fail/pass/error per gate, incl. the new `architecture` plants), `storybook-build`.\" — one sentence names the new architecture gate while counting the base number; the PR's CI run is post-W8, where gates.json holds 18 base entries plus `architecture` (research.md R-08 W8: 'the architecture gate lands here — binary + plants + six-place registration')"},
+        {"artifact": "research.md:709 (R-11, verification budget) — 'CI (expensive, on PR #178 and probe evidence as needed): full 18-gate suite, visual (904 story-themes, dual engine), axe, mutation (changed-line shards), plants, storybook-build.' PR #178 is the mission PR (verified via gh: draft, base workflow/design-evidence-and-execution-review, head feat/component-colocation-run4) and carries all waves W1–W9"},
+        {"code": "gates/gates.json @ 1010cd62: 18 ids (typecheck, lint, style-lint, unit-tests, test-lint, mutation, csp, prefix, config-copies, pins, signoff, contrast, brand-rules, manifest, storybook-build, visual, axe, sandbox-paths) — base state, correctly counted; base-scoped '18' references verified correct as written and NOT flagged: plan.md:50/:77 (base Technical Context/Scale), contracts/architecture-gate.md:84-85 and research.md:650 ('at base'), design-assurance INV-006/IMP-021 baseline fields; only the two post-W8-state sites are stale. `plants` is not a gates.json id (helper jobs plants-plan/plants-shard/plants), so the post-W8 count is 19 gate entries"}
+      ],
+      "claim": "Record-accuracy drift of the same class as PLAN-ARCHITECTURE-4-002/4-003: when the architecture gate was registered as the 19th gates.json entry (W8, round-1 decision PLAN-ARCHITECTURE-1-003), the suite-count references describing the post-migration CI run were not updated. quickstart §4 is internally inconsistent (counts 18 while naming the new architecture gate in the same sentence), and an operator cross-checking the PR's CI run against the runbook sees 19 gate jobs for 'all 18 gates'. No command or decision depends on the count — the base-scoped sites are correct — so this is severity 1, not the severity-3 class of PLAN-FRESH-4-001 (which caused a command failure).",
+      "remedies": [
+        "Update quickstart.md:57 to 'all 19 gates' (or 'all gates') and research.md:709 to 'full 19-gate suite' (or 'full gate suite'), leaving the explicitly base-scoped 'at base' counts untouched"
+      ]
+    }
+  ]
+}

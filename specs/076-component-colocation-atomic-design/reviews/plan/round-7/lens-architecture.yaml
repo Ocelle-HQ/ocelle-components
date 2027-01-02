@@ -1,0 +1,36 @@
+{
+  "schema": "review-findings/v1",
+  "reviewer": "architect-andy",
+  "complete": true,
+  "phase": "plan",
+  "round": 7,
+  "lens": "architecture",
+  "input_digest": "0bd66122a5d07e9531cd8c6e360fe1c35ef21ded9c08ae76d119475391de43e5",
+  "findings": [
+    {
+      "id": "PLAN-ARCHITECTURE-7-001",
+      "severity": 3,
+      "title": "The corrected census gives three owners two single-owner scenario bodies each (workflow-node, action-row, pill-tag), but the co-location naming contract still prescribes one unqualified `<short>.scenarios.ts` per owner — the rule as written yields one target filename for two bodies in those three directories, so the W4/W5 move targets and the W1 inventory target column are undetermined for 6 of the 29 movers",
+      "evidence": [
+        {
+          "artifact": "contracts/component-layout.md §Naming (as corrected by f76abc7ac): \"Single-owner `test/scenarios/` bodies co-locate as `<short>.scenarios.ts` (29 at the pin — corrected census 2026-12-29, full enumeration at research R-05/R-08; card→card and busy→button are two of them)\" — the naming rule itself is unchanged by the fix; research.md R-09 target column (\"co-located `<short>.scenarios.ts` for the 29 single-owner bodies\"), contracts/test-classification.md §Staying put and the plan.md Project Structure tree (\"<short>.scenarios.ts   # scenario bodies\") all carry the same unqualified rule; `<short>` is ratified as the element tag minus `ocelle-` (gate-decisions §3), so the rule maps every body of one owner to one filename."
+        },
+        {
+          "artifact": "reviews/plan/gate-decisions.md §4 \"Note for re-review\": \"Three owners receive two single-owner bodies each (action-row: action-row + row-states; pill-tag: pill-tag-interactive + pill-tag-truncation; workflow-node: workflow-node-inspection + workflow-node-navigation) — the `<short>.scenarios.ts` co-location naming needs body qualification for those; the W1 inventory (full-path keys) records each body's target.\" — the qualification is acknowledged but no normative artifact (contracts, R-05, R-09, data-model, plan.md) defines a qualified form, and the inventory does not exist until W1 execution; §4 also scopes tasks.md/execution-contract.json out as a separate execution-stage remediation."
+        },
+        {
+          "code": "Independent repo-wide import scan at HEAD 6f80d68ed (packages/ tree identical to the scan pin 2f3dcb169 — `git diff --stat 2f3dcb169..HEAD -- packages/` empty): all 63 `packages/elements/test/scenarios/*.ts` bodies resolved against static/dynamic/side-effect relative specifiers (both `scenarios/<b>.ts` and same-dir `./<b>.ts`). The 29/34 split reproduces exactly (W4:9/W5:16/W6:1/W7:3). Dual-owner confirmation: scenarios/workflow-node-inspection.ts and scenarios/workflow-node-navigation.ts are each imported only by test/workflow-node.test.ts + test/browser/workflow-node.test.ts; scenarios/action-row.ts and scenarios/row-states.ts only by test/action-row.test.ts + test/browser/action-row.test.ts; scenarios/pill-tag-interactive.ts and scenarios/pill-tag-truncation.ts only by their same-named tests (owner pill-tag via `../src/ocelle-pill-tag.ts` imports). All 29 movers' consumer tests belong to the same element as their owner, so every body and its consumers move in the same wave — the collision is purely in the target naming."
+        },
+        {
+          "code": "No other owner receives two bodies (verified: per-owner mover counts — workflow-node 2, action-row 2, pill-tag 2, all others 1), so exactly three component directories are affected: atoms/workflow-node (W4), molecules/action-row (W5), molecules/pill-tag (W5). The single-body renames (busy→button, icon-set→icon, ocelle-link→link, form-select-initial-submission→form-select) are unambiguous under the existing rule."
+        }
+      ],
+      "claim": "Before f76abc7ac no owner had two single-owner bodies, so `<short>.scenarios.ts` was unambiguous; the correction introduces the collision. Two bodies cannot share one basename in one directory, and the contract gives no qualified name, so W4/W5 execution for workflow-node, action-row and pill-tag is under-determined: an implementer following component-layout.md literally cannot place both bodies, and the W1 inventory author cannot fill the target column from the contract either. Re-approval as-is freezes the ambiguity into the approved contract; the entry-test precedent (card owns three entry suites — distinct basenames kept, never collapsed; PLAN-FRESH-3-001) shows the repo's established pattern is body qualification, not collapse.",
+      "remedies": [
+        "Amend the co-location naming rule before re-approval to qualify the target for owners with more than one single-owner body — the established precedent is keeping the body's own distinct basename: co-locate as `<body>.scenarios.ts` (workflow-node-inspection.scenarios.ts + workflow-node-navigation.scenarios.ts; action-row.scenarios.ts + row-states.scenarios.ts; pill-tag-interactive.scenarios.ts + pill-tag-truncation.scenarios.ts), stated in contracts/component-layout.md §Naming, research R-05/R-09 target column, contracts/test-classification.md and the plan.md structure tree; the qualified names stay compatible with every enforcement surface (`**/*.scenarios.ts` test-lint glob, mutation pathspec `packages/*/**/*.ts`, vitest `*.test.ts` includes never match scenarios).",
+        "State the same rule in the R-09 inventory target column so the W1 inventory (full-path keys) records the qualified targets deterministically.",
+        "Technical contract fix only — the accepted architecture (FR-005 single-clear-owner co-location, `<short>` derivation, census) is unchanged; no operator decision required."
+      ]
+    }
+  ]
+}

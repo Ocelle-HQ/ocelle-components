@@ -1,0 +1,203 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "correctness",
+  "input_digest": "f9325152e5bac6fa133a303bffd86f35219af7ec77399c19ec2b76859b2d65fc",
+  "findings": [
+    {
+      "id": "PLAN-CORRECTNESS-1-001",
+      "severity": 2,
+      "title": "Draft layer classification creates upward element-to-element edges and the registry seed is incomplete against the tree",
+      "evidence": [
+        {
+          "artifact": "research.md R-01 draft table (atoms include nav-item and pill-tag; molecules include tooltip), rationale 'this keeps every observed element->element edge downward', and the atom heuristic 'standalone primitive with no element->element dependency'",
+          "code": "packages/elements/src/ocelle-nav-item.ts:5 and packages/elements/src/ocelle-pill-tag.ts:80 at base 1010cd62: side-effect imports \"./ocelle-tooltip.ts\" - atom->molecule upward edges under the draft classification"
+        },
+        {
+          "artifact": "research.md R-02 registry seed (sameLayer: app-shell->context-sidebar; skipLayer: app-shell->nav-item, workflow-canvas->workflow-node), claimed to derive 'From the observed graph'",
+          "code": "packages/elements/src/ocelle-app-shell.ts:12 (import \"./ocelle-top-bar.ts\" - same-layer template->template, unseeded); packages/elements/src/ocelle-top-bar.ts:5-6 (import \"./ocelle-brand-mark.ts\" and \"./ocelle-icon.ts\" - template->atom skip-layer edges, unseeded)"
+        },
+        {
+          "artifact": "spec.md FR-008 ('atoms MUST NOT depend on higher-layer components') and SC-003 ('zero upward edges'); contracts/architecture-gate.md upward-dependency rule",
+          "code": "architecture-gate.md: upward-dependency fires on 'layerDelta < 0 and not documented in skipLayer/sameLayer' - documenting an upward edge in the registry silences the gate but contradicts FR-008's absolute prohibition; R-01's flagged-ambiguity list does not include nav-item or pill-tag"
+        }
+      ],
+      "claim": "The plan's observed-graph facts contradict the pinned tree. Under R-01's draft, nav-item->tooltip and pill-tag->tooltip are atom->molecule upward edges, so the claim that the draft 'keeps every observed element->element edge downward' is false, the draft violates its own atom heuristic ('no element->element dependency'), and FR-008/SC-003 cannot be met as drafted. R-02's registry seed additionally misses three edges present in the tree (app-shell->top-bar same-layer; top-bar->brand-mark and top-bar->icon skip-layer), which the gate will flag as undocumented-edge on the migrated tree. Documenting the upward edges as skipLayer exceptions would pass the gate yet violate the spec, and the W1 registry committed from these seeds cannot be both gate-green and spec-compliant.",
+      "remedies": [
+        "Correct R-01: record nav-item->tooltip and pill-tag->tooltip in the observed graph, add nav-item/pill-tag to the flagged ambiguities, and resolve the classification with evidence (e.g. reclassify both to molecules with a documented same-layer edge) instead of asserting all edges are downward.",
+        "Complete the R-02 seed: sameLayer += app-shell->top-bar; skipLayer += top-bar->brand-mark and top-bar->icon.",
+        "State how the two upward edges are reconciled with FR-008/SC-003 (reclassification, not documentation-as-exception) before the registry is committed in W1."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-002",
+      "severity": 2,
+      "title": "FR-004 style separation is unaddressed by the plan and conflicts with its own dist byte-identity invariant",
+      "evidence": [
+        {
+          "artifact": "spec.md FR-004 ('Component-owned styling MUST be separated into <tag>.styles.ts using Lit's CSS/adopted-stylesheet mechanism wherever applicable'), Key Entities ('its optional <tag>.styles.ts'), and the edge case forbidding inventing styles files for style-less elements",
+          "code": "git ls-tree at 1010cd62: zero *.styles.ts under packages/elements/src; packages/elements/src/ocelle-button.ts:152 styles via an inline Lit css`` literal - extraction is applicable and required for every styled element"
+        },
+        {
+          "artifact": "plan.md Source Code tree and contracts/component-layout.md Directory layout (neither lists <tag>.styles.ts); research.md R-01..R-12 and the R-08 waves W1..W9 (no style-extraction decision or wave step)",
+          "code": "grep 'styles.ts' across specs/076-component-colocation-atomic-design/ matches only spec.md - plan.md, research.md, data-model.md and all six contracts never mention it"
+        },
+        {
+          "artifact": "research.md R-03 acceptance ('dist/ file names, import graph, and content are required to be byte-identical to the base build') and contracts/build-mechanism.md Acceptance ('pnpm pack --dry-run listing unchanged')",
+          "code": "a real staged <tag>.styles.ts would emit new dist/<tag>.styles.js files, failing P-2's byte-compare (the W2 stop condition) and the pack-listing invariant; packages/elements/test/build/build.test.ts:61-104 pins the dist file set and import graph via moduleFiles() over dist/*.js"
+        }
+      ],
+      "claim": "FR-004 is a MUST that the plan never addresses: no research decision, no contract layout entry, and no wave step creates or schedules <tag>.styles.ts extraction, although every styled element inlines its css today. A naive implementation (a real styles module staged into dist) would add dist/<tag>.styles.js files, violating the plan's own dist byte-identity acceptance, P-2, and the unchanged-pack-listing invariant. The plan is therefore simultaneously silent on FR-004 and unable to satisfy it without an undecided mechanism (staging-time inlining versus an operator-approved dist file-set change under FR-016's stop clause).",
+      "remedies": [
+        "Add a research decision and wave step for FR-004: decide the mechanism (e.g. flatten-for-build inlines <tag>.styles.ts into the staged element module so dist stays byte-identical, or an operator decision accepting new dist files) and schedule the extraction.",
+        "List <tag>.styles.ts in plan.md's source tree and in contracts/component-layout.md's directory layout.",
+        "Have the inventory task decide per element which elements have component-owned styling, so 'wherever applicable' is evidence-based rather than assumed."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-003",
+      "severity": 2,
+      "title": "Story co-location puts @storybook/html-vite imports under packages/elements where they do not resolve, breaking gate:typecheck and the browser module build",
+      "evidence": [
+        {
+          "artifact": "research.md R-06.1 (element-owned stories co-locate in component directories) and contracts/build-mechanism.md ('tsconfig.json (typecheck, include: [\"src\"], recursive) is unchanged and stays nested-aware')",
+          "code": "every element story imports type-only { Meta, StoryObj } from \"@storybook/html-vite\" (storybook/stories/button.stories.ts:11, tabs.stories.ts:11, tooltip.stories.ts:14, data-table.stories.ts:7, workflow-canvas.stories.ts:1); packages/elements has no devDependencies at all (packages/elements/package.json) and @storybook/html-vite is a storybook-workspace-only dependency (pnpm-lock.yaml importer)"
+        },
+        {
+          "artifact": "gate:typecheck runs the root tsconfig (gates/bin/typecheck.ts: '-p tsconfig.json --noEmit'), whose include is [\"**/*.ts\"] with excludes that do not cover stories",
+          "code": "root tsconfig.json include [\"**/*.ts\", \"storybook/.storybook/**/*.ts\"], exclude [gates/plants/**, gates/test/fixtures/**, node_modules, **/node_modules, packages/*/dist] - co-located *.stories.ts under packages/elements/src/components/ are included, and tsc reports TS2307 for the unresolvable type-only import from that package (node resolution walks packages/elements/node_modules -> packages -> root node_modules; @storybook/html-vite is only in storybook/node_modules)"
+        },
+        {
+          "artifact": "the elements-browser global setup builds the module bundle with the package tsconfig",
+          "code": "packages/elements/test/browser/global-setup.ts:60 runs 'tsc -p packages/elements/tsconfig.json --outDir <host>/module' over include [\"src\"], which after co-location also compiles the stories and fails on the same TS2307; probe P-5's build passed only because vite/esbuild strips type-only imports before resolution - tsc does not"
+        }
+      ],
+      "claim": "R-06.1 moves 45 story files that import @storybook/html-vite into packages/elements/src/components/, where that module does not resolve (it is a storybook-workspace dependency and packages/elements declares no devDependencies). The root typecheck project includes every **/*.ts, so gate:typecheck goes red with TS2307 in W8, and the elements-browser global-setup module build (tsc -p tsconfig.json over include [\"src\"]) fails the same way. The plan states tsconfig.json stays 'unchanged' and mentions no dependency addition, no typecheck exclusion and no handling for test-like files now sitting under src/; the fix (excluding stories/test-like files from the typecheck projects, or adding the dependency) is a decision the plan never makes, while FR-022 requires every gate green.",
+      "remedies": [
+        "Decide and record how co-located stories (and any other test-like files under src/) are kept out of the typecheck and module-build compile sets - e.g. exclude patterns in the root tsconfig and packages/elements/tsconfig.json, or an approved dependency addition - and update build-mechanism.md's 'tsconfig.json unchanged' claim accordingly.",
+        "Cover the global-setup module build (test/browser/global-setup.ts:60) explicitly in the W8 same-wave update list.",
+        "Verify the chosen mechanism against gate:typecheck and the elements-browser suite before W8 lands."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-004",
+      "severity": 3,
+      "title": "R-08 wave sequencing has intermediate-state holes: bottom-up moves break unmoved importers and the shared/ relocation is unscheduled",
+      "evidence": [
+        {
+          "artifact": "research.md R-08 ('Bottom-up layer order keeps every intermediate tree importable and gate-green'; 'moved siblings via barrel, unmoved via old flat path, both valid'; the per-wave same-wave update list)",
+          "code": "unmoved importers of atoms at base: ocelle-listbox.ts:23 (\"./ocelle-option.ts\"), ocelle-segmented-choice.ts:30, ocelle-tabs.ts:33-34, ocelle-app-shell.ts:8, ocelle-top-bar.ts:5-6 - when atoms move in W4 these specifiers die; the wave's update list (vitest globs, measuredSeconds keys, global-setup/serve paths, root barrel re-exports, manifest mapping) omits rewriting element-to-element specifiers in unmoved files, so gate:typecheck is red and W4 is not gate-green as written"
+        },
+        {
+          "artifact": "research.md R-07 (shared modules move to src/shared/) and contracts/build-mechanism.md step 1 (stages src/shared/<n>.ts); R-02 precedence 2 describes only the ../../../shared/<n>.ts form",
+          "code": "research.md R-08 W1..W9 contains no step relocating the 38 shared modules from flat src/ to src/shared/; at base they are flat (git ls-tree 1010cd62 packages/elements/src), and moved components importing still-flat shared modules would need an undescribed intermediate ../../../<n>.ts specifier form"
+        }
+      ],
+      "claim": "R-08's central intermediate-state claim is false in two ways. First, bottom-up atom moves break every unmoved importer's ./ocelle-<tag>.ts specifier from W4 onward, contradicting 'cross-component imports always resolve' and the waves' own gate-green-on-merge contract; the required specifier rewrites in unmoved files are not in any wave's update list. Second, the R-07 shared-module relocation that the build mechanism's staging and the gate's shared-edge model depend on is not scheduled in any wave, and the intermediate specifier form for components importing still-flat shared modules is undescribed.",
+      "remedies": [
+        "Add to each wave's update list: rewriting element-to-element import specifiers in unmoved files that point at moved components - or correct the ordering claim and describe the actual intermediate states.",
+        "Schedule the src/ -> src/shared/ relocation in a specific wave and describe the intermediate shared-specifier form for moved components before src/shared/ exists.",
+        "Correct R-08's 'always resolve' / 'importable and gate-green' claims to match the verified intermediate states."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-005",
+      "severity": 3,
+      "title": "R-05's tree-verified touch claim is false and three artifacts disagree about harness.touch.test.ts",
+      "evidence": [
+        {
+          "artifact": "research.md R-05 ('There is no harness.touch.test.ts', under the heading 'Touch routing preserved (verified against the tree, finding F-2)')",
+          "code": "git ls-tree at 1010cd62: packages/elements/test/harness.touch.test.ts (top-level - one of the 7 files R-05 itself counts) and packages/elements/test/browser/harness.touch.test.ts (one of the 3) both exist; the flat denial is false as written"
+        },
+        {
+          "artifact": "data-model.md TestClassification invariant ('the harness.touch.test.ts quirk is preserved') versus design-assurance.json INV-004 ('research.md R-05's cited path test/harness/harness.touch.test.ts does not exist ... the routing invariant itself holds') versus R-05's denial - three artifacts, three accounts",
+          "code": "vitest.config.ts:200,218,258 directory-shaped includes route the two harness touch files to elements-touch and elements-browser respectively - the quirk R-05 denies is the one R-09's red/green reconciliation must preserve"
+        },
+        {
+          "artifact": "research.md R-09 ('gates/bin/test-shards.ts plan identity = [project, relative path], gates/lib/test-evidence.ts:30-33')",
+          "code": "gates/lib/test-evidence.ts:30-33 is the TestRun interface; the identity function is gates/bin/test-shards.ts:30-31 (JSON.stringify([project, file])), which design-assurance INV-004 cites correctly"
+        }
+      ],
+      "claim": "A fact presented as 'verified against the tree' is false, and the artifacts contradict each other about the harness touch-routing quirk that the inventory reconciliation must preserve; R-09's identity citation also points at the wrong file and range. The routing mechanism (directory-shaped includes; extended globs that never match test/**) is unaffected and both files are shared infrastructure staying under test/, but the plan's stated verification cannot be trusted as written and the inventory task inherits the contradiction.",
+      "remedies": [
+        "Correct R-05 to state the actual quirk: two harness.touch.test.ts files exist - top-level routed to elements-touch, test/browser/ routed to elements-browser; both stay shared under test/.",
+        "Align data-model.md and design-assurance INV-004 wording with the corrected R-05.",
+        "Fix R-09's identity citation to gates/bin/test-shards.ts:30-31."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-006",
+      "severity": 3,
+      "title": "data-model layerDelta sign convention is inverted against its own layerOrder and the gate contract",
+      "evidence": [
+        {
+          "artifact": "data-model.md LayerRegistry ('layerOrder [\"templates\",\"organisms\",\"molecules\",\"atoms\"] - index = depth; lower index = higher layer') and DependencyEdge ('layerDelta | to.layer - from.layer in layerOrder (0 = same; negative = downward)')",
+          "code": "under that formula and ordering a downward edge templates(0)->atoms(3) yields +3 and an upward edge atoms(3)->templates(0) yields -3, so 'negative = downward' inverts the formula it annotates; negative is upward"
+        },
+        {
+          "artifact": "contracts/architecture-gate.md upward-dependency rule ('resolved edge with layerDelta < 0 and not documented in skipLayer/sameLayer') and the DependencyEdge invariant ('kind=sibling-barrel requires layerDelta >= 0 or documented')",
+          "code": "both are consistent with the formula (downward = positive) and contradict the data-model gloss; an implementer coding the graph entity to the gloss would flag every downward edge as an upward-dependency finding"
+        }
+      ],
+      "claim": "The data model's layerDelta parenthetical contradicts its own layerOrder and formula, and contradicts the gate contract the implementer codes against. Taken literally it inverts the gate's central upward-dependency rule; the error would surface only when the gate first runs on the migrated tree, after the registry and gate are committed.",
+      "remedies": [
+        "Fix the data-model gloss to 'positive = downward', or redefine layerDelta as from.layer - to.layer and keep 'negative = downward' consistently in the gate contract and invariants."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-007",
+      "severity": 3,
+      "title": "The constitutional amendment proposal is unscheduled and unowned although FR-025, US6, SC-007 and the approved triage place it in scope",
+      "evidence": [
+        {
+          "artifact": "spec.md FR-025 ('MUST be proposed through the prescribed amendment process'), US6 ('It ships with the mission'), SC-007 ('The constitutional amendment ... exist as approved, versioned records'); triage/076-component-colocation-atomic-design.md in_scope ('Constitution amendment proposal ... via the prescribed process, operator approval')",
+          "code": "issue #174 Governance section: 'Propose a new constitutional principle, Component Co-location, Encapsulation and Atomic Design Boundaries, through the prescribed constitution amendment process, subject to operator approval'"
+        },
+        {
+          "artifact": "research.md R-12(c) ('a separate governance-approved change ... referenced by this mission, not authored by it'), plan.md Constitution Check Principle VII ('not this mission's code'), and R-08 W1 ('constitution amendment reference check')",
+          "code": ".specify/memory/constitution.md v1.3.1 contains eight principles (I-VIII) and no Atomic-Design principle; no wave in R-08 W1..W9 authors or schedules the amendment proposal, and SC-007's approved-record precondition at the design gate is left unaddressed"
+        }
+      ],
+      "claim": "The plan outsources the constitutional amendment to 'a separate governance-approved change ... not authored by it' without naming who authors it, when, or how SC-007's 'approved, versioned records' precondition is met at the design gate - while FR-025, US6, SC-007, the approved triage record and issue #174 all place the proposal in the mission's scope. As written the plan does not meet SC-007, and the 'no unresolved operator decision' condition hangs on an amendment the plan never schedules.",
+      "remedies": [
+        "Reconcile: allocate authoring of the amendment proposal to a specific wave (per FR-025 and the triage in_scope) and state how SC-007's approved-record precondition is met at the design gate - or record an operator decision moving the amendment out of band and adjust FR-025/US6/SC-007 accordingly."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-008",
+      "severity": 4,
+      "title": "P-3 probe receipt misquotes the two artifacts it cites on the manifest-plant count",
+      "evidence": [
+        {
+          "artifact": "contracts/probe-evidence/p3-manifest-recursive-discovery.md Limitations ('The manifest plants (gates/plants/manifest/, 15 cases - research.md R-04 and contracts/manifest-mapping.md say 14; the pinned tree holds 15)')",
+          "code": "git ls-tree at 1010cd62 gates/plants/manifest/ holds 15 directories; research.md R-04 says 'Plants (gates/plants/manifest/, 15 cases)' and contracts/manifest-mapping.md says 'All 15 gates/plants/manifest/ plants' - both documents already say 15, matching the tree"
+        }
+      ],
+      "claim": "The probe receipt's parenthetical misstates the documents it cites (both say 15, not 14). The count itself is correct everywhere that matters and no decision depends on it, but a probe receipt should not misquote the artifacts it references.",
+      "remedies": [
+        "Correct or drop the parenthetical in the P-3 receipt's Limitations (both documents already state 15)."
+      ]
+    },
+    {
+      "id": "PLAN-CORRECTNESS-1-009",
+      "severity": 4,
+      "title": "spec.md FR-020/US4 still mandate layer-organized navigation without pointing to the recorded freeze decision",
+      "evidence": [
+        {
+          "artifact": "spec.md FR-020 ('Storybook navigation MUST be organized by Atomic Design layer while retaining existing story IDs...') and US4 ('the navigation is organized by Atomic Design layer') - neither carries a pointer to the operator decision",
+          "code": "research.md R-06.2 ('operator decision (2026-12-28): freeze - navigation structure unchanged for this mission'), contracts/storybook-identity.md Navigation section ('operator decision: freeze'), design-assurance.json scope and INV-005 exceptions, and plan.md Constitution Check Principle V ('operator froze navigation (R-06.2 decision)') - recorded in four artifacts but not in the spec"
+        },
+        {
+          "artifact": "contracts/probe-evidence/p4-storybook-navigation.md (negative finding: no ID-preserving grouping mechanism in Storybook 10.6.5) exercising FR-020's own fallback clause",
+          "code": "FR-020 fallback ('if the pinned Storybook version cannot preserve IDs under reorganization, the trade-off goes to the operator before any identity contract changes') was triggered and resolved; the plan implements the freeze consistently"
+        }
+      ],
+      "claim": "The artifacts implement the navigation freeze consistently (plan, research, contracts, data-model, design-assurance), and FR-020's fallback clause covers the outcome, so the set is consistent in substance. But spec.md - the requirements baseline - still reads the pre-decision MUST as live with no pointer to the recorded decision, so a reviewer auditing 'does the plan meet every FR/SC' from spec.md alone would flag FR-020 as unmet, and the baseline is not self-contained.",
+      "remedies": [
+        "Annotate FR-020 and US4 scenario 1 with the recorded operator decision (freeze, 2026-12-28; pointer to R-06.2 / contracts/storybook-identity.md Navigation section) so the requirements baseline is self-contained."
+      ]
+    }
+  ]
+}

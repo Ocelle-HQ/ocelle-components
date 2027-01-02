@@ -1,0 +1,123 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 3,
+  "lens": "fresh",
+  "input_digest": "7bd601cb996da1cf4b62069f37e050b8ea7d459ec31f386371dfc06cc0a1cb22",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-3-001",
+      "severity": 2,
+      "title": "The entry-test naming rule cannot name card's three entry tests",
+      "evidence": [
+        {"artifact": "research.md R-05:272-274 — entry tests 'move as `ocelle-<tag>.entry.test.ts`' and, two sentences later, 'the `card` tag owns three — `entry-card`, `entry-card-order`, `entry-card-order-reverse`'"},
+        {"artifact": "contracts/component-layout.md:40-41 — 'the entry tests are the exception — `ocelle-<short>.entry.test.ts` with the full-tag prefix (`ocelle-button.entry.test.ts`), per the issue's example tree (PLAN-TESTABILITY-1-002)': one target basename per tag"},
+        {"code": "packages/elements/test/ holds entry-card.test.ts, entry-card-order.test.ts and entry-card-order-reverse.test.ts; entry-card-order.test.ts:4 imports \"../src/ocelle-card.ts\" and its header comment names entry-card-order-reverse.test.ts as the distinct reverse-order variant — three distinct definition-order tests mapping to the single basename `ocelle-card.entry.test.ts`"}
+      ],
+      "claim": "The round-1 naming rule (PLAN-TESTABILITY-1-002) gives one target basename per tag, but the card tag owns three distinct entry tests; all three map to `ocelle-card.entry.test.ts`, and one component directory cannot hold three files with the same basename. The only escape — collapsing them into one suite — violates FR-006 ('MUST NOT invent ... collapse distinct suites') and FR-021/SC-005 ('no test ... weakened, deleted'). R-05 states the single-name rule and the three-file fact in the same passage without noticing the collision; the W4 move, the W1 inventory target rows and the test-classification suffix table all depend on the unresolved name. A compounded-fix defect: the naming rule and the inventory fact were fixed in the same round and contradict each other.",
+      "remedies": [
+        "Extend the entry-test naming rule to keep variant suffixes (e.g. `ocelle-card-order.entry.test.ts`, `ocelle-card-order-reverse.entry.test.ts`, still full-tag prefix per the issue's example tree) and align R-05, component-layout.md §Naming and test-classification.md; or record an explicit exception.",
+        "Carry the resolved targets into the W1 inventory rows and the R-09 join key so the collision cannot resurface at move time."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-002",
+      "severity": 2,
+      "title": "`<tag>` placeholders contradict the data model's own tag definition; the gate placement rule is self-contradictory read literally and the amendment draft inherits the ambiguity",
+      "evidence": [
+        {"artifact": "data-model.md ComponentPlacement:10-11 — `tag` = 'custom-element tag, `ocelle-<short>` (53 values)'; `short` = 'tag without prefix (directory name)'"},
+        {"artifact": "contracts/architecture-gate.md:40 — placement rule: an element module 'is not at `src/components/<layer>/<tag>/ocelle-<tag>.ts`, or `<tag>` ≠ directory name, or the directory's layer ≠ `placements[<tag>].layer`'; same template in research.md R-02 precedence 3 and build-mechanism.md step 1"},
+        {"artifact": "constitution-amendment.md:24,28-31 — 'lives in `packages/elements/src/components/<layer>/<tag>/`'; 'its implementation file is `ocelle-<tag>.ts`'; sibling barrel `../../<layer>/<tag>/index.ts`"},
+        {"code": "With the data-model's own definitions (tag=`ocelle-button`, short=`button`), the literal placement rule demands directory `atoms/ocelle-button/` and file `ocelle-ocelle-button.ts`, and its '`<tag>` ≠ directory name' clause fires on every valid element module — the gate contract rejects the whole migrated tree as written; the ratified short-directory interpretation (PLAN-ARCHITECTURE-1-005, component-layout.md §Naming) is recoverable only by guessing that `<tag>` means `<short>` in every path template"}
+      ],
+      "claim": "The artifacts use `<tag>` in path and specifier templates where the data model's `tag` field is the prefixed form and the directory/file names use `<short>`. Read literally against the data model, the architecture gate's core placement rule flags every element module on a valid tree, and the amendment draft — the text the operator ratifies into the constitution — specifies `ocelle-ocelle-button.ts`. The W8 implementer and the governance record both inherit the ambiguity; a literal implementation of the placement rule fails SC-003's 'gate passes on the valid migrated tree'.",
+      "remedies": [
+        "Unify the placeholder vocabulary: use `<short>` in the path/specifier templates of architecture-gate.md, R-02 precedence 3, build-mechanism.md step 1, component-layout.md and constitution-amendment.md (matching the data-model `short` field and the ratified directory interpretation), or define `<tag>` := short once and rename the data-model field accordingly.",
+        "Correct the placement rule's directory-name clause so it compares the short name with the directory name, and re-read the rule against the valid migrated tree as written."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-003",
+      "severity": 2,
+      "title": "The staging rewrite enumeration omits the shared→component element-module form; the documented seed edge breaks the W4 build under the contract's own failure rule",
+      "evidence": [
+        {"artifact": "contracts/build-mechanism.md:14-18 — rewrite rules: `../../../shared/<n>.ts`→`./<n>.ts`, `../../../<n>.ts`→`./<n>.ts` (W4–W7), sibling barrel→`./ocelle-<tag>.ts`, same-directory `./<h>.ts` unchanged, root barrel `./components/<l>/<t>/index.ts`→`./ocelle-<t>.ts`; §Failure behaviour: 'unmapped specifier shape → non-zero exit, no silent fallback'"},
+        {"artifact": "research.md R-08 W4:497 — 'overlay→icon (shared→component side-effect registration, documented `sharedBoundaries`; specifier rewritten in place — PLAN-FRESH-2-003)'; R-02 precedence 5 and data-model.md:37 seed overlay→ocelle-icon; R-03's staging bullets likewise enumerate only the five forms"},
+        {"code": "packages/elements/src/overlay.ts:14 `import \"./ocelle-icon.ts\";` — at W4 the icon moves to `src/components/atoms/icon/` while overlay.ts stays flat until W7S, so its specifier becomes `./components/atoms/icon/ocelle-icon.ts` (after W7S, `../components/…` from `src/shared/`); neither form appears in any rewrite rule"}
+      ],
+      "claim": "The one documented shared→component edge has no staging rewrite rule. Per the contract's own failure behaviour the W4 tree's staging transform exits non-zero on the unmapped shape — P-2b, the stated precondition for the W4 merge, goes red against the design as written, and the implementer must extend the transform beyond the contract (which the contract forbids as a 'silent fallback' only when unmapped, so the fix is unplanned contract surgery at a stop-condition boundary). The round-2 sharedBoundaries wording fix (PLAN-FRESH-2-003) made this edge kind explicit in the gate and registry, but build-mechanism.md and R-03 never absorbed it — a compounded-fix gap.",
+      "remedies": [
+        "Add the shared→component element-module rewrite forms to build-mechanism.md step 1 and R-03 (`./components/<l>/<t>/ocelle-<t>.ts` and `../components/<l>/<t>/ocelle-<t>.ts` from shared sources → `./ocelle-<t>.ts`), and cover the form in the P-1/P-2a fixtures.",
+        "State in R-08 W4 that the overlay→icon in-place rewrite produces one of these forms so the wave list and the transform contract name the same shape."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-004",
+      "severity": 2,
+      "title": "Scenario-body ownership is unassigned; the stay-put label contradicts FR-005 and the design's own co-located-scenario premise",
+      "evidence": [
+        {"artifact": "contracts/test-classification.md:66 §Staying put — '`scenarios/` shared bodies' stay; research.md R-09:540 — the W1 inventory covers 'each of the 261 `.test.ts` files' only; research.md R-05:271 — 'the inventory task (R-09) assigns every one of the 261 files'"},
+        {"artifact": "research.md R-05 mutation bullet + test-classification.md §Glob changes — 'co-located scenarios under `src/components/` are in scope ... judged by the tests that consume them' (presumes element-owned scenario bodies co-locate); component-layout.md:19 lists `<tag>.scenarios.ts` inside component directories; spec.md FR-005 — 'Element-owned tests, scenario bodies, helpers, fixtures and stories with a single clear owner MUST be co-located'"},
+        {"code": "packages/elements/test/scenarios/card.ts is consumed only by card tests (test/card.test.ts, test/browser/card.test.ts) and scenarios/busy.ts only by button tests — single-owner bodies FR-005 requires to co-locate; scenarios/button.ts is consumed by tests of button, metric, pill-tag (×3) and status-indicator, and scenarios/link.ts by action-row, button and pill-tag tests — genuinely cross-component"}
+      ],
+      "claim": "The design's ownership artifact (the 261-row inventory, keyed on `.test.ts` files) excludes the ~62 scenario bodies under test/scenarios/, and the only explicit statement — 'scenarios/ shared bodies' stay — is a class label the tree does not support: some bodies are single-owner (card, busy) and FR-005 plus the issue's example tree (`ocelle-button.scenarios.ts`) require those to co-locate, while the design's own mutation contract presumes co-located scenarios exist. No artifact assigns an owner or target to any scenario body, so the split is undecided at design time; a blanket stay-put would silently leave component-specific files outside component directories (the issue's DoD: 'No parallel legacy implementations or unowned component-specific files remain'), and no gate (R-09 join, SC-005) catches it because they key on the 261 test files.",
+      "remedies": [
+        "Extend the W1 inventory (or a companion rows file) to assign every test/scenarios/ body an owner (element tag vs shared) and a target using the single-clear-owner test, and align the stay-put list to 'cross-component scenario bodies'.",
+        "State the move of single-owner scenario bodies in R-05/R-08 with the per-wave importer rewrites, and extend the R-09 join or an equivalent check to cover non-`.test.ts` relocations."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-005",
+      "severity": 3,
+      "title": "The probe register over-claims P-3: the manifest plants were not run",
+      "evidence": [
+        {"artifact": "research.md R-04:231-232 — '**probe P-3** runs the generator + manifest plants on a nested fixture to prove this before wave W3'; probe register research.md:733 — method 'run generator + manifest plants on nested fixture', question 'manifest generator recursive discovery byte-identical + plants pass'"},
+        {"code": "contracts/probe-evidence/p3-manifest-recursive-discovery.md:56-58 — 'The manifest plants (gates/plants/manifest/, 15 cases …) were not run here; plant behaviour on the nested tree is a W3 check'"}
+      ],
+      "claim": "The probe register — the design's evidence chain, which R-11 requires to record 'method, result, and limitations' — states a method and a result ('plants pass') that P-3's receipt records as not performed. The register and the receipt disagree about the probe's scope, and the register overstates what P-3 proved; R-08 W3's 'P-3 green (manifest byte-identical; manifest plants pass)' likewise folds an unperformed check into a green verdict.",
+      "remedies": [
+        "Correct R-04's parenthetical, the register's method/result columns and R-08 W3's P-3 wording to what P-3 actually ran (generator mechanics + byte-identical unmigrated-tree regeneration; manifest plants deferred to a W3 check), matching the receipt's Limitations."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-006",
+      "severity": 3,
+      "title": "The root package.json gate script is a sixth, unenumerated and unenforced registration place",
+      "evidence": [
+        {"artifact": "research.md R-10:587-592 + contracts/architecture-gate.md:58-73 — 'Registration = four places … plus a fifth place' (gates.json, ci.yml job, fr020 list, ci-checks.md row, plants-robustness pin), presented as exhaustive after the round-1 sweep ('a sweep found no other count pins')"},
+        {"code": "gates/gates.json — all 18 gates carry `\"command\": \"pnpm run gate:<id>\"`; package.json — 18 matching `gate:*` scripts; .github/workflows/ci.yml:27 — `run: pnpm run gate:typecheck`; quickstart.md:32,43 — `pnpm run gate:architecture`; gates/lib/registry.ts checkRegistry (:170-186) compares only gates.json ids, ci.yml jobs and the fr020 list — no package.json"}
+      ],
+      "claim": "Registering `architecture` also requires a root-package.json `gate:architecture` script: the gates.json `command` convention, the ci.yml invocation style and the quickstart all run `pnpm run gate:<id>`. No artifact enumerates this place and no gate enforces it (the registry check does not compare package.json; plants-robustness counts plant directories). If W8 omits it, the quickstart and the W8 CI job fail — the same defect class as PLAN-FRESH-1-007 (a missed registration place), one place further, in a list the design presents as exhaustive.",
+      "remedies": [
+        "Add the root-package.json script to R-10's and architecture-gate.md's registration list (six places) and note that no gate mechanically enforces it, so the W8 same-wave checklist must carry it explicitly."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-007",
+      "severity": 3,
+      "title": "The cross-package tokens-source import class is not named in the rewrite collateral",
+      "evidence": [
+        {"artifact": "research.md R-05:288-290 — same-wave collateral enumerates '179 files under `packages/elements/test/` match `../src/` or `../../src/` (verified count; the round-1 finding cited 109 — the recorded number is 179)'; no wave's same-wave list names any other specifier class"},
+        {"code": "packages/elements/test/entry-card-order.test.ts:2-3 imports `../../tokens/src/generate.ts` and `../../tokens/src/source.ts`; 13 files under packages/elements/test import the tokens source, 6 of them outside the 179 `../src/` set; the element-owned movers among the 179 (entry-card-order, entry-card-order-reverse, section-header-connect, step-indicator) each change relative depth by two levels on the move (test/ → src/components/<layer>/<tag>/), so `../../tokens/src/` must become `../../../../../tokens/src/`"}
+      ],
+      "claim": "Element-owned tests that move carry `../../tokens/src/` specifiers whose relative depth changes on the move. R-05's rewrite enumeration and the verified 179 count scope only the `../src/`/`../../src/` class, so a literal implementation leaves these imports broken; the wave gate's typecheck would catch it (not silent), but the plan's rewrite contract is incomplete about a real, verified specifier class that the moving files themselves carry — the same inventory-verified-facts standard the plan applies to the touch pairs and the 179 count.",
+      "remedies": [
+        "Name the cross-package tokens-source class in R-05's same-wave collateral (count + owner split in the W1 inventory) and include the depth-changed rewrite in the moving waves' same-wave lists."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-3-008",
+      "severity": 3,
+      "title": "The amendment landing step is owned by no wave or artifact",
+      "evidence": [
+        {"artifact": "constitution-amendment.md:9-12,57 + research.md R-12(c):668 + plan.md:88 — 'the `constitution.md` change lands with the mission's governance step, not in W1; W1 carries the approved record only' / 'W1..W9 consume the approved record only'"},
+        {"code": "research.md R-08 waves W1..W9 — no wave owns a `.specify/memory/constitution.md` update; no artifact states whether the Principle IX append + 1.4.0 bump rides the mission PR or a separate amendment PR; .specify/memory/constitution.md is still v1.3.1 at HEAD b03c22b38"}
+      ],
+      "claim": "The round-2 fix (PLAN-FRESH-2-001) moved drafting into the design phase and left the landing to 'the mission's governance step' — a step no artifact defines, no wave schedules, and no artifact binds to a PR. An implementer following R-08 has no scheduled point at which constitution.md is updated to Principle IX / 1.4.0. SC-007's design-gate record is unaffected (draft + operator approval exist at the gate), so this is a residual loose end of the fix rather than a reopening of the fork decision — but the lifecycle the amendment itself promises ends at an unnamed step.",
+      "remedies": [
+        "Assign the landing explicitly — name the wave or governance step that updates constitution.md and which PR carries it — in R-08/R-12(c) and the amendment's lifecycle note (or state that tasks.md owns it as a Phase-2 item)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Reviewer probes (disposable, /tmp) distinguishing the CI-surviving mutants of packages/elements/scripts/check-test-inventory.ts
+P1 malformed row wave => THREW: row test/a.test.ts has a malformed wave: W0
+P1b malformed gate wave => THREW: wave must be a W<n> label, got: x1
+P2 out-of-scope plan entry => []
+P3 instance-labelled plan entry => []
+P4 stay scenario row => []
+P5 later-wave row, target in plan, earlier gate => ["undiscovered: test/later.test.ts (project elements, wave W5) is not in the scoped Vitest plan"]
+P6 scheduled row, file in plan under wrong project => ["undiscovered: test/a.test.ts (project elements, wave W4) is not in the scoped Vitest plan"]
+P7 inventory missing missionAdded => THREW: /nonexistent-inv.json is not a test inventory (missionAdded + rows required)
+P8 plan missing inventory => THREW: /r/inv.json is not a test inventory (missionAdded + rows required)
+file:///home/jeroennouws/ocelle-hq/ocelle-components-run4/packages/elements/scripts/check-test-inventory.ts:127
+    throw new Error(`${inventoryPath} is not a test inventory (missionAdded + rows required)`);
+          ^
+
+Error: /r/inv.json is not a test inventory (missionAdded + rows required)
+    at main (file:///home/jeroennouws/ocelle-hq/ocelle-components-run4/packages/elements/scripts/check-test-inventory.ts:127:11)
+    at file:///tmp/probe-inventory.mjs:39:14
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:665:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.22.2
+P4 stay scenario row, realish treeExists => []
+P8 plan missing inventory => THREW: /r/plan.json is not a Vitest plan (inventory + shards required)
+P9 exit: 1 lines: 4 ["undiscovered: test/a.test.ts (project elements, wave stay) is not in the scoped Vitest plan\n","undiscovered: test/b.test.ts (project elements, wave stay) is not in the scoped Vitest plan\n","extra-plan-entry: elements test/z.test.ts matches no inventory row and is not mission-added\n","extra-plan-entry: elements test/y.test.ts matches no inventory row and is not mission-added\n"]
+P10 plan entry named stay => ["extra-plan-entry: elements stay matches no inventory row and is not mission-added"]

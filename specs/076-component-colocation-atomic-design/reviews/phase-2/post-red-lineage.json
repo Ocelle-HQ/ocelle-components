@@ -1,0 +1,670 @@
+{
+  "schema": "ocelle-tdd-lineage/v1",
+  "phase": 2,
+  "base": "7776840c061b523ab04eca491e090513186987f1",
+  "redCommits": [
+    {
+      "label": "phase",
+      "sha": "a9bae75345335c7fe4ca265f1c4c1e06c0b6df09"
+    }
+  ],
+  "testFiles": [
+    {
+      "path": "gates/test/ci-workflow.test.ts",
+      "blob": "77931759fdd392ff3fca96ffe66ae17839c1bbc8"
+    },
+    {
+      "path": "gates/test/config-copies.test.ts",
+      "blob": "b926f395bbfa8e63ea57b07cc11e90f70400a631"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/appended/.specify/extensions/story/story-config.yml",
+      "blob": "bf68dc55e413a73a27722e5e7f2785f19495bb84"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/appended/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "68b188b795dc4f79c4c394aafa2fc672dc8c32ba"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/differ/.specify/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/differ/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "16c8638c9db74e511c12f8d129dc9ba273e11edb"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/equal/.specify/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/equal/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/config-copies/no-pathspec/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
+    },
+    {
+      "path": "gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/.specify/extensions/story/story-config.yml",
+      "blob": "c34e6a921056e2556ff501dfb335599297f3f87b"
+    },
+    {
+      "path": "gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "c34e6a921056e2556ff501dfb335599297f3f87b"
+    },
+    {
+      "path": "gates/test/integration/story-legacy-replay.test.ts",
+      "blob": "f643b295376777aeb030acd075753dea75b5227d"
+    },
+    {
+      "path": "gates/test/integration/story-redaction.test.ts",
+      "blob": "ef4a272ff03654547b0feef9855c929ce235e302"
+    },
+    {
+      "path": "gates/test/integration/story-replay-setup.test.ts",
+      "blob": "71f488e276101c9fb6dd6b43a3aeebef91c5da57"
+    },
+    {
+      "path": "gates/test/integration/test-workflow-evidence.test.ts",
+      "blob": "9b2bb7b034420261673e44f837fa23e3731081bf"
+    },
+    {
+      "path": "gates/test/story-cache.test.ts",
+      "blob": "0cc9bd3fdaa6e8f64f06b1d034a72cf2fbea76b8"
+    },
+    {
+      "path": "gates/test/story-entry.test.ts",
+      "blob": "3c88e446c1e8f77a9be6a731f340e7935f248097"
+    },
+    {
+      "path": "gates/test/story-lineage.test.ts",
+      "blob": "80f8af1bff5139aace999ed4efbc310db41eb3e2"
+    },
+    {
+      "path": "packages/elements/test/browser/global-setup.ts",
+      "blob": "4a153b027f1ed65a26a9648bf548a9a3460a888d"
+    },
+    {
+      "path": "packages/elements/test/node/flatten.test.ts",
+      "blob": "55c3e082aba1fcbab7426e3618713590a14f20d3"
+    }
+  ],
+  "mappings": [
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > stages today's flat tree unchanged: every src module is staged byte-identically and no styles file exists\",\"expect(stagedOf(result).sort()).toEqual(names.map((name) => `src/${name}`));\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > stages today's flat tree unchanged: every src module is staged byte-identically and no styles file exists",
+        "source": {
+          "text": "expect(stagedOf(result).sort()).toEqual(names.map((name) => `src/${name}`));",
+          "occurrence": 1,
+          "line": 398
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > records the R-13 census on today's staged output: 50 combined + 2 standalone styled elements, form-input unstyled with doc-only @csspart\",\"expect(elements).toHaveLength(53);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > records the R-13 census on today's staged output: 50 combined + 2 standalone styled elements, form-input unstyled with doc-only @csspart",
+        "source": {
+          "text": "expect(elements).toHaveLength(53);",
+          "occurrence": 1,
+          "line": 413
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > reconstructs a combined-import element exactly from its @ocelle-styles-record and stages neither the styles file nor the barrel\",\"expect(stagedOf(result).sort()).toEqual([\\\"src/browser.ts\\\", \\\"src/control.ts\\\", \\\"src/index.ts\\\", \\\"src/ocelle-alpha.ts\\\"]);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > reconstructs a combined-import element exactly from its @ocelle-styles-record and stages neither the styles file nor the barrel",
+        "source": {
+          "text": "expect(stagedOf(result).sort()).toEqual([\"src/browser.ts\", \"src/control.ts\", \"src/index.ts\", \"src/ocelle-alpha.ts\"]);",
+          "occurrence": 1,
+          "line": 427
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > re-inserts the standalone css import at its anchor (dialog shape)\",\"expect(stagedPathOf(result.modules, \\\"src/ocelle-dialog.ts\\\")).toBe(\\\"src/ocelle-dialog.ts\\\");\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > re-inserts the standalone css import at its anchor (dialog shape)",
+        "source": {
+          "text": "expect(stagedPathOf(result.modules, \"src/ocelle-dialog.ts\")).toBe(\"src/ocelle-dialog.ts\");",
+          "occurrence": 1,
+          "line": 438
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > re-inserts the anchored interactiveStyles and sheet blocks before their anchor (pill-tag shape)\",\"expect(stagedPathOf(result.modules, \\\"src/ocelle-pill.ts\\\")).toBe(\\\"src/ocelle-pill.ts\\\");\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > re-inserts the anchored interactiveStyles and sheet blocks before their anchor (pill-tag shape)",
+        "source": {
+          "text": "expect(stagedPathOf(result.modules, \"src/ocelle-pill.ts\")).toBe(\"src/ocelle-pill.ts\");",
+          "occurrence": 1,
+          "line": 446
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > stages the unstyled element with its specifiers rewritten only (form-input shape: doc-only @csspart, no styles file)\",\"expect(stagedPathOf(result.modules, \\\"src/ocelle-input.ts\\\")).toBe(\\\"src/ocelle-input.ts\\\");\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > stages the unstyled element with its specifiers rewritten only (form-input shape: doc-only @csspart, no styles file)",
+        "source": {
+          "text": "expect(stagedPathOf(result.modules, \"src/ocelle-input.ts\")).toBe(\"src/ocelle-input.ts\");",
+          "occurrence": 1,
+          "line": 459
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > rewrites every post-migration specifier form to the staged sibling: both shared forms, the sibling barrel, both shared-to-component forms\",\"expect(stagedOf(result).sort()).toEqual([\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > rewrites every post-migration specifier form to the staged sibling: both shared forms, the sibling barrel, both shared-to-component forms",
+        "source": {
+          "text": "expect(stagedOf(result).sort()).toEqual([",
+          "occurrence": 1,
+          "line": 483
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > throws a basename collision across the staged set\",\"expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \\\".staging\\\") })).toThrow(/basename collision/);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > throws a basename collision across the staged set",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/basename collision/);",
+          "occurrence": 1,
+          "line": 511
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > fails loudly on a record mismatch: an anchor absent from the element, a missing styles import, a missing record header\",\"expect(() => flattenForBuild({ packageDir: missingAnchor, stagingDir: join(missingAnchor, \\\".staging\\\") })).toThrow(/record mismatch/);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly on a record mismatch: an anchor absent from the element, a missing styles import, a missing record header",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: missingAnchor, stagingDir: join(missingAnchor, \".staging\") })).toThrow(/record mismatch/);",
+          "occurrence": 1,
+          "line": 516
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"flattenForBuild > throws an unmapped relative specifier that resolves to no staged module\",\"expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \\\".staging\\\") })).toThrow(/unmapped specifier/);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > throws an unmapped relative specifier that resolves to no staged module",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/unmapped specifier/);",
+          "occurrence": 1,
+          "line": 530
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"fixupMapSources > rewrites every emitted map's sources to the real source path and leaves the rest of the map byte-intact\",\"expect(readFileSync(mapPath, \\\"utf8\\\")).toEqual(JSON.stringify({ ...map, sources: [\\\"../src/components/atoms/alpha/ocelle-alpha.ts\\\"] }));\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "fixupMapSources > rewrites every emitted map's sources to the real source path and leaves the rest of the map byte-intact",
+        "source": {
+          "text": "expect(readFileSync(mapPath, \"utf8\")).toEqual(JSON.stringify({ ...map, sources: [\"../src/components/atoms/alpha/ocelle-alpha.ts\"] }));",
+          "occurrence": 1,
+          "line": 741
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"fixupMapSources > throws when a map sources entry matches no staged module\",\"expect(() => fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: dist })).toThrow(/no staged module/);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "fixupMapSources > throws when a map sources entry matches no staged module",
+        "source": {
+          "text": "}).toThrow(/no staged module/);",
+          "occurrence": 1,
+          "line": 756
+        }
+      },
+      "reason": "Post-red mutation-kill strengthening reformatted this assertion (multi-line expect); the obligation it proves is identical (same call, same matcher intent) and the replayed failure fails for the same reason as the historical red."
+    },
+    {
+      "label": "phase",
+      "from": "[\"elements-node\",\"packages/elements/test/node/flatten.test.ts\",\"main > stages with exit 0, fixes the maps with exit 0, and exits non-zero on a transform error or a bad argument\",\"expect(main([], { packageDir: dir, stagingDir: staging })).toBe(0);\",1,null,null,null]",
+      "to": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > stages with exit 0, fixes the maps with exit 0, and exits non-zero on a transform error or a bad argument",
+        "source": {
+          "text": "expect(main([], { packageDir: dir, stagingDir: staging })).toBe(0);",
+          "occurrence": 1,
+          "line": 814
+        }
+      },
+      "reason": "Assertion text and obligation unchanged since the recorded red; only the line shifted when post-red coverage was added to the same test. The replayed failure is the original observable obligation."
+    }
+  ],
+  "additional": [
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > never stages a non-TypeScript file or a tree below a component's direct children",
+        "source": {
+          "text": "expect(stagedOf(result).sort()).toEqual([\"src/index.ts\", \"src/ocelle-alpha.ts\"]);",
+          "occurrence": 1,
+          "line": 542
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > throws on a component-tier file that is not a component module path",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/is not a component module path/);",
+          "occurrence": 1,
+          "line": 547
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > throws on a module below src/shared",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/sits below src\\/shared/);",
+          "occurrence": 1,
+          "line": 552
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > throws on a file below an unknown src directory",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/sits below an unknown src directory/);",
+          "occurrence": 1,
+          "line": 557
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > names both sources and their separator in the basename collision error",
+        "source": {
+          "text": "expect(message).toContain(\"basename collision: src/ocelle-x.ts is staged from \");",
+          "occurrence": 1,
+          "line": 571
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > returns the staged modules sorted by staged path whatever the directory order",
+        "source": {
+          "text": "expect(stagedOf(result)).toEqual(Array.from({ length: 16 }, (_, i) => `src/t${String(i).padStart(2, \"0\")}.ts`));",
+          "occurrence": 1,
+          "line": 584
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > sorts staged modules by staged path when directory order is the reverse of leaf order",
+        "source": {
+          "text": "expect(stagedOf(result)).toEqual([\"src/ocelle-a.ts\", \"src/ocelle-z.ts\"]);",
+          "occurrence": 1,
+          "line": 597
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly when the styles record is not valid JSON",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/styles record is not valid JSON/);",
+          "occurrence": 1,
+          "line": 605
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly on an invalid record import field",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: emptyImport, stagingDir: join(emptyImport, \".staging\") })).toThrow(",
+          "occurrence": 1,
+          "line": 610
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly on an invalid record mode field",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: swapMode, stagingDir: join(swapMode, \".staging\") })).toThrow(",
+          "occurrence": 1,
+          "line": 621
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly on an invalid record anchor field",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: numericAnchor, stagingDir: join(numericAnchor, \".staging\") })).toThrow(",
+          "occurrence": 1,
+          "line": 632
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly on an invalid record fragments field",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: arrayFragments, stagingDir: join(arrayFragments, \".staging\") })).toThrow(",
+          "occurrence": 1,
+          "line": 639
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly on an invalid record anchored field",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: objectAnchored, stagingDir: join(objectAnchored, \".staging\") })).toThrow(",
+          "occurrence": 1,
+          "line": 662
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly when a recorded fragment identifier is absent from the element",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(",
+          "occurrence": 1,
+          "line": 685
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > replaces every occurrence of a recorded fragment identifier (twice-identifier shape)",
+        "source": {
+          "text": "expect(staged).toEqual(TWICE_BASELINE);",
+          "occurrence": 1,
+          "line": 700
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix)",
+        "source": {
+          "text": "expect(stagedOf(result).sort()).toEqual([\"src/x.ts.ts\"]);",
+          "occurrence": 1,
+          "line": 707
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > restages into an existing staging directory, replacing its previous contents",
+        "source": {
+          "text": "expect(walkTs(staging)).toEqual([\"src/browser.ts\", \"src/control.ts\", \"src/index.ts\", \"src/ocelle-alpha.ts\"]);",
+          "occurrence": 1,
+          "line": 718
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "flattenForBuild > fails loudly when the restore anchor is not unique (repeated-anchor shape)",
+        "source": {
+          "text": "expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(dir, \".staging\") })).toThrow(/is not unique/);",
+          "occurrence": 1,
+          "line": 726
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "fixupMapSources > defaults the staging and dist directories to the package's .staging and dist",
+        "source": {
+          "text": "expect(readFileSync(join(dist, \"ocelle-alpha.js.map\"), \"utf8\")).toEqual(",
+          "occurrence": 1,
+          "line": 767
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "fixupMapSources > touches only the .js.map files in dist and leaves the sibling module alone",
+        "source": {
+          "text": "expect(readFileSync(join(dist, \"ocelle-alpha.js.map\"), \"utf8\")).toEqual(",
+          "occurrence": 1,
+          "line": 782
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "fixupMapSources > throws when an emitted map has no sources array",
+        "source": {
+          "text": "}).toThrow(/not a source map with sources/);",
+          "occurrence": 1,
+          "line": 800
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > --fixup-maps rewrites the emitted map's sources, not merely a staging pass",
+        "source": {
+          "text": "expect(main([\"--fixup-maps\"], { packageDir: dir, stagingDir: staging, distDir: dist })).toBe(0);",
+          "occurrence": 1,
+          "line": 833
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > stages into the --staging-dir path named in argv",
+        "source": {
+          "text": "expect(main([\"--staging-dir\", staging], { packageDir: dir })).toBe(0);",
+          "occurrence": 1,
+          "line": 842
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > exits 2 naming the missing --staging-dir path on stderr",
+        "source": {
+          "text": "expect(writes.join(\"\")).toContain(\"--staging-dir requires a path\");",
+          "occurrence": 1,
+          "line": 856
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > names an unknown argument on stderr",
+        "source": {
+          "text": "expect(writes.join(\"\")).toContain(\"unknown argument --bogus\");",
+          "occurrence": 1,
+          "line": 869
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > names a transform error on stderr with the flatten-for-build prefix and a trailing newline",
+        "source": {
+          "text": "expect(code).toBe(1);",
+          "occurrence": 1,
+          "line": 884
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    },
+    {
+      "lane": "scaffold",
+      "assertion": {
+        "project": "elements-node",
+        "file": "packages/elements/test/node/flatten.test.ts",
+        "test": "main > defaults the package directory to the script's own package and reports the staged count on stdout",
+        "source": {
+          "text": "expect(code).toBe(0);",
+          "occurrence": 1,
+          "line": 900
+        }
+      },
+      "reason": "Assertion added after the recorded red (mutation-kill / W2 coverage wave); it is not part of the historical red obligation and reproduces as a failure on the scaffold lane, where the pre-green implementation cannot satisfy it. The original red ledger and its assertions are unchanged."
+    }
+  ]
+}

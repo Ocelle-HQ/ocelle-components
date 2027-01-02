@@ -9,7 +9,7 @@ import type { Finding, GateResult } from "../lib/findings.ts";
 
 const gate = "config-copies";
 const copies = [".specify/extensions/story/story-config.yml", "tooling/speckit/extensions/story/story-config.yml"] as const;
-const testPathspec = ":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts";
+const testPathspec = ":(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts :(exclude,glob)**/*.mjs";
 
 /** The value of `key: value` on its first line, quotes removed, as the story scripts read it (common.sh). */
 function setting(text: string, key: string): string | undefined {

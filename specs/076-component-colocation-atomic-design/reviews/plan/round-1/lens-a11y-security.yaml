@@ -1,0 +1,26 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 1,
+  "lens": "a11y-security",
+  "input_digest": "f9325152e5bac6fa133a303bffd86f35219af7ec77399c19ec2b76859b2d65fc",
+  "findings": [
+    {
+      "id": "PLAN-A11Y-SECURITY-1-001",
+      "severity": 3,
+      "title": "Co-located story type imports break the typecheck and type-aware lint gates; the plan's no-new-deps, unchanged-tsconfig and all-gates-green claims contradict each other",
+      "evidence": [
+        {
+          "artifact": "plan.md:33 'No new dependencies are introduced (pins gate: exact pins, offline-frozen lockfile)'; contracts/build-mechanism.md:27-28 'tsconfig.json (typecheck, include: [\"src\"], recursive) is unchanged'; contracts/probe-evidence/p5-colocated-stories.md proves only the storybook vite build (type-only imports are stripped by esbuild), with its limitations note that only the build was exercised",
+          "code": "storybook/stories/button.stories.ts:10 `import type { Meta, StoryObj } from \"@storybook/html-vite\"` (all 45 element stories import these types); tsconfig.json include [\"**/*.ts\"] with no story exclusion; storybook/package.json lists @storybook/html-vite 10.6.5 as a devDependency of the storybook workspace only; gates/bin/typecheck.ts:17 runs root `tsc -p tsconfig.json --noEmit`; eslint.config.ts:14 `projectService: true` type-aware lint resolves through the same root project; pnpm-workspace.yaml sets no nodeLinker/hoisting (isolated linker, hoisting off per pins gate), so packages/elements/src/... cannot resolve @storybook/html-vite from storybook/node_modules"
+        }
+      ],
+      "claim": "R-06.1 moves the 45 element-owned stories into packages/elements/src/components/<layer>/<tag>/*.stories.ts while their `import type { Meta, StoryObj } from \"@storybook/html-vite\"` stays verbatim (storybook-identity.md requires titles/names/exports verbatim; P-5 rewrote only the element imports). The root tsconfig.json typechecks `**/*.ts` in place, and @storybook/html-vite is a devDependency of the storybook workspace only; under the isolated pnpm linker with hoisting off (the pins gate keeps it off), module resolution from packages/elements/src/... walks packages/elements/node_modules (lit + tokens only) and the repo root node_modules (no @storybook), so tsc reports TS2307 and the typecheck gate goes red; ESLint's projectService type-aware rules hit the same unresolved module on the same files. P-5's receipt cannot catch this because the vite build strips type-only imports and never runs tsc. The plan simultaneously claims no new dependencies, an unchanged tsconfig.json, and all gates green — the only fixes each contradict one of those claims: adding @storybook/html-vite as a packages/elements devDependency is a new dependency plus lockfile change (pins-gate supply-chain rules, the issue's no-new-deps stance, and the plan's own claim), while tsconfig paths/exclusions are a tsconfig change or a coverage reduction. Neither mechanism is recorded anywhere in the plan, research or contracts, so the migration as designed cannot pass FR-020.",
+      "remedies": [
+        "Probe before committing the mechanism: in a disposable worktree at the base pin, move one story (P-5's fixture) into packages/elements/src/components/atoms/button/ and run root `tsc -p tsconfig.json --noEmit`, recording the TS2307 output (or its absence) as probe evidence alongside P-5.",
+        "Decide and record the resolution mechanism in the plan and the build-mechanism/storybook-identity contracts: (a) add @storybook/html-vite at exact pin 10.6.5 as a packages/elements devDependency — verify the pins gate passes with the updated lockfile under offline-frozen install, and flag the revision of the 'no new dependencies' claim plus whether operator authorization is needed; (b) keep stories out of the root typecheck project via tsconfig paths/exclude and record the coverage trade-off; or (c) another mechanism the probe validates — with the chosen one reflected verbatim in the contracts and the gate-green claim."
+      ]
+    }
+  ]
+}

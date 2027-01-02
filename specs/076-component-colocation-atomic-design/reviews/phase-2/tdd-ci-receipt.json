@@ -1,0 +1,21 @@
+{
+  "schema": "ocelle-story-tdd-ci/v1",
+  "repository": "Ocelle-HQ/ocelle-components",
+  "candidate": "67a0c6080e0d93596f5c9e6cbcc5251bce41795d",
+  "feature": "specs/076-component-colocation-atomic-design",
+  "phase": 2,
+  "run": 53310763451,
+  "attempt": 1,
+  "artifact": "story-tdd-2-attempt-1",
+  "environment": {
+    "image": "ubuntu-24.04",
+    "imageVersion": "20261129.29.1",
+    "node": "v26.13.0",
+    "font": "DejaVuSans.ttf: \"DejaVu Sans\" \"Book\"",
+    "browser": "Google Chrome for Testing 156.0.8078.4"
+  },
+  "base": "7776840c061b523ab04eca491e090513186987f1",
+  "report_digest": "31c7f6d97287e8d4289d9e25aa8ab59adbf31c02085ca81af7cfbdebe9fec132",
+  "artifact_id": 18475012328,
+  "artifact_digest": "3b1e59f7f3f08ac1aa68bb045133ebe7189639960b3e0cce01e0838ca35bd960"
+}

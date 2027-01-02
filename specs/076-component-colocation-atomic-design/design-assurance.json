@@ -1,0 +1,623 @@
+{
+  "schema": "ocelle-design-assurance/v1",
+  "base": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+  "scope": "Component co-location migration of the 53 @ocelle/elements custom elements into src/components/<layer>/<short>/ directories with declared index.ts barrels, a src/shared/ home for multi-importer modules, the staging-flatten build (nested sources, byte-identical staged dist/; FR-004 styles files inlined back by the staging transform — R-13), recursive manifest discovery with basename→dist/<basename>.js shipped mapping, co-located element-owned tests and stories with environment-explicit suffixes, a new architecture gate (gates/bin/architecture.ts + packages/elements/architecture.json registry + fail/pass/error plants, registered in six places (gates.json entry, ci.yml job, fr020 list and ci-checks.md contract row — the four mechanically enforced places — plus the gates/test/integration/plants-robustness.test.ts:186 count pin and the root package.json gate:architecture script; places 5–6 have no mechanical enforcement and ride the W8 same-wave checklist, PLAN-FRESH-3-006), in W8 — the first placement-conforming wave), and the Storybook stories-glob extension. Approved constraints: public surface byte-identical (FR-014..FR-019), no gate weakening (FR-022, FR-024), story IDs/baselines preserved (FR-020); Storybook navigation structure and story IDs frozen for this mission by operator decision (MOES-Media, 2026-12-28, freeze option; probe P-4 negative finding — no ID-preserving grouping mechanism exists), story files still co-locate, and any future navigation reorganisation is a separate mission with its own identity-contract approval; design-only run stopping at the approved design gate (FR-027, FR-028). Round-1 remediation (2026-12-29): architecture gate registration deferred to W8; @storybook/html-vite exact-pin 10.6.5 devDependency declaration (operator fork (a), PLAN-A11Y-SECURITY-1-001); constitution amendment in mission scope (fork (a), PLAN-FRESH-1-004); W7S shared relocation; executable R-09 reconciliation (committed inventory JSON + packages/elements/scripts/check-test-inventory.ts); anchored-popover story helper recorded story-shared (PLAN-FRESH-1-003); relocated-fixture mutation exclusion from W5 (PLAN-TESTABILITY-1-005); moduleBuild staging switch (W2). Round-2 remediation (2026-12-29, reviews/plan/round-2/refute.md): exact-reconstruction styles inlining + P-1 round-2 re-run (PLAN-ARCHITECTURE-2-001); publicExports = root-barrel names ∪ cross-component barrel imports (ARCH-2-002); layer rules scoped to placed↔placed edges + shared-to-shared kind (ARCH-2-003); overlay importer count corrected (ARCH-2-004); constitution amendment drafted in the design phase — constitution-amendment.md (FRESH-2-001); R-09 join semantics specified (FRESH-2-002); sharedBoundaries element-module wording + private-import exemption (FRESH-2-003); P-2 split into P-2a/P-2b (FRESH-2-004); sibling-barrel notation unified (FRESH-2-005); vitest exclude attributions corrected (FRESH-2-006); affected-manifests devDependencies shape in W8 (FRESH-2-007).",
+  "discovery": "Inspected at the pinned base: packages/elements/src (91 files: 53 ocelle-*.ts element sources + 38 shared modules, flat; no components/ dir), packages/elements/test (261 .test.ts: 175 top-level incl. 53 entry-*.test.ts and 7 *.touch.test.ts, 63 browser, 10 node, 8 harness, 4 build, 1 browser-file), storybook/stories (54 story files: 45 Elements/*, 6 Workflow Studio/*, Tokens, Base styles, Recipes/Pane action footer), built storybook index (452 story IDs), storybook/baselines (904 png = 452×2 themes), storybook/a11y-exceptions.json (1190 lines), gates/gates.json (18 gates), gates/plants/manifest (15 plant dirs), vitest.config.ts projects/excludes, packages/elements/scripts/manifest.ts, gates/bin/manifest.ts, gates/lib/{registry,visual-verdict,a11y-exceptions,test-evidence}.js, gates/lib/mutation/ranges.ts, gates/bin/config-copies.ts, eslint.test.config.ts, packages/elements/package.json exports, tsconfig.base.json, .specify/memory/constitution.md v1.3.1, specs/045-manifest-dist-paths/contracts/manifest-paths.md, .gitignore. The installed storybook@10.6.5 package (csf-utils toId/sanitize, core-server indexer, manager runtime tag-filter facet) was inspected in a disposable probe worktree. Four bounded probes executed (P-1, P-3, P-4, P-5; receipts under contracts/probe-evidence/). Limits: static inspection plus synthetic-fixture probes; the full-tree dist byte-identity (P-2a: W2 unmigrated tree / P-2b: pre-W4 migrated tree, PLAN-FRESH-2-004) and migrated-tree manifest regeneration are implementation-phase stop conditions (W2/W3), deliberately not design-time probes. Round-1 re-verification at the base pin: 12 side-effect element imports (overlay→icon sits at src/overlay.ts, not src/shared/); 179 files under packages/elements/test matching ../src/ or ../../src/, plus 13 files actually importing tokens sources — 6 with the exact two-level ../../tokens/src/ specifier and 7 with the three-level ../../../tokens/src/ (a bare grep -l tokens/src returns 16; the extra 3 scenario bodies mention packages/tokens/src/source.ts in comments only; census corrected at round-3 verify-1) — 7 of the 13 inside the 179-file set, including the four named movers entry-card-order, entry-card-order-reverse, section-header-connect and step-indicator (all exact two-level), and 6 outside it (browser/serve.ts, browser-file/link-file.test.ts, scenarios/code-block.ts, scenarios/empty-state.ts, scenarios/facts.ts, scenarios/progress.ts); moving files change depth by +3 levels, so ../../tokens/src/ becomes ../../../../../tokens/src/; PLAN-FRESH-3-007); 53 top-level entry-*.test.ts = 52 element-owned (9 entry-ocelle-* + 43 entry-<short>) + entry-root; dual-basename touch pairs (harness, data-table, tooltip — both copies exist); 52 of 53 elements carry a css literal (ocelle-form-input.ts unstyled); gates/test/integration/plants-robustness.test.ts:186 count pin {others:16, plants:39}; gates/bin/story-evidence.ts story path model (:302/:329/:1051); storybook/stories/anchored-popover.ts+.css (sole exercising test storybook/test/unit/browser/anchored-popover.test.ts); test/browser/fixtures/anchored-popover.ts (sole consumer test/browser/global-setup.ts:107); test/fixtures/list-detail-controls.ts (consumed by test/list-detail.test.ts:3); pnpm-lock.yaml storybook importer locks @storybook/html-vite 10.6.5; packages/elements declares no devDependencies; gates/plants/manifest holds 15 plant dirs. Round-2 verified at the pin (2026-12-29): 50/52 styled elements import css as one binding of a combined lit import (dialog/drawer standalone); ocelle-button.ts:151 composed styles array; ocelle-pill-tag.ts:102/:138-140 interactiveStyles + CSSStyleSheet.replaceSync; setContextSidebarCompact/setNavItemPresentation/Row exported @internal via element barrels, absent from the root index.ts; shared→shared edge form-control→live; overlay has three component importers (app-shell+dialog+drawer); vitest elementExcluded :132-134 matches test/ subdirs, elements extra exclude :200, elements-touch include :218/exclude :219; affected-manifests manifestShape :24-25 lacks devDependencies with full-set degradation path :83-88/:123-133/plant-runner.ts:438-446/plants.ts:508-511; 15 vitest projects vs 6 elements projects.",
+  "invariants": [
+    {
+      "id": "INV-001",
+      "rule": "packages/elements ships a flat module graph: dist/<basename>.js (+ .d.ts, .js.map) per source module and the self-contained dist/browser/ocelle-elements.js; no nested dist paths.",
+      "authority": "packages/elements/package.json:6-63 (exports map targets ./dist/ocelle-<short>.js, ./dist/browser/ocelle-elements.js); packages/elements/tsconfig.json:4-5 (rootDir src, outDir dist); specs/045-manifest-dist-paths/contracts/manifest-paths.md (shipped-path contract).",
+      "enforcement": "test/build/build.test.ts:12-30 (module-build import graph + browser-build assertions); test/build/pack.test.ts:21-35 (packed names); gate:manifest (gates/bin/manifest.ts).",
+      "transitive": "manifest generator shippedPath (packages/elements/scripts/manifest.ts:114-121), browser-suite module build (packages/elements/test/browser/global-setup.ts:53), storybook externalise step; source nesting would change all of them — staging-flatten (research.md R-03) is the preservation mechanism, proven on a fixture by probe P-1 (round-2 re-run covers the exact-reconstruction styles rules; PLAN-FRESH-1-008 scopes byte-identity to the staged dist set).",
+      "exceptions": "None at base: dist mirrors src 1:1 today (91 flat src files). Staging-flatten is a build-INPUT transform; dist itself keeps today's names and graph. Extracted styles files (FR-004) are never staged — they are reconstructed exactly into the staged element modules from the @ocelle-styles-record header (exact reconstruction — R-13; PLAN-ARCHITECTURE-2-001), so no new dist file appears.",
+      "positive": "dist file-name set and import graph unchanged; every staged module's .js/.d.ts byte-identical pre/post migration; maps keep base names/mappings/sourcesContent with sources resolving to real nested paths; the browser bundle is asserted against its observable contract (test/build/build.test.ts), not byte-compared (P-2a W2 unmigrated / P-2b pre-W4 migrated implementation-phase stop conditions — PLAN-FRESH-2-004; P-1 round-2 re-run proves the exact-reconstruction mechanics on the real import shapes).",
+      "negative": "Nested dist emission (observed in P-1: out-nested/components/atoms/button/ocelle-button.js) fails the flat-set assertions of build.test.ts/pack.test.ts.",
+      "error": "A transform collision or unmapped specifier fails the build loudly with a non-zero exit (contracts/build-mechanism.md §Failure behaviour); no silent fallback.",
+      "lifecycle": "Re-verified per wave: dist byte-list recorded in the W1 baseline evidence and compared at each wave merge (quickstart.md §1, §3)."
+    },
+    {
+      "id": "INV-002",
+      "rule": "Public entry surface: the root import defines every element; each ./ocelle-<short>.js import registers exactly that element; ./browser.js bundles; the root barrel exports 53 classes + 17 type names.",
+      "authority": "packages/elements/package.json:6-63; packages/elements/src/index.ts:13-84 (53 export{} class lines + 8 export type{} lines covering 17 type names incl. the 9-name workflow-canvas block); packages/elements/src/browser.ts:4.",
+      "enforcement": "53 packages/elements/test/entry-*.test.ts (52 element-owned: import ../src/ocelle-<short>.ts, assert single-element registration; entry-root.test.ts imports the root barrel and stays); test/node/manifest.test.ts:2297-2305 (exports targets == manifest module paths); test/build/pack.test.ts.",
+      "transitive": "entry tests import source paths directly (e.g. test/entry-button.test.ts:2) — moves must update those imports in the same wave; root barrel re-export lines change to component barrels (contracts/component-layout.md §Root barrel) with the name set set-equal.",
+      "exceptions": "None: the surface is preserved exactly (FR-014, FR-015; triage 076 semver PATCH on a surface-preserving refactor).",
+      "positive": "Entry tests pass in unchanged environments; packed-surface comparison reports zero differences (SC-002).",
+      "negative": "A missing/renamed export or changed registration semantics fails an entry test or the manifest-paths test.",
+      "error": "An import of a nonexistent path fails the run as a module-resolution error (red), never a silent skip.",
+      "lifecycle": "Surface captured in the W1 baseline and compared in the W9 compatibility statement (quickstart.md §5)."
+    },
+    {
+      "id": "INV-003",
+      "rule": "custom-elements.json: 53 modules at dist/ocelle-<short>.js, one custom-element-definition per element, inheritedFrom rewritten to nearest origin, IconName expanded; regeneration is byte-stable.",
+      "authority": "packages/elements/scripts/manifest.ts:46 (element regex), :162-175 (one-definition rule), :353-392 (origin plugin), :394-404 (generate); test/build/manifest-paths.test.ts:61-73 (counts paths:53, own:53, reexports:12, definitions:53, inheritedFrom:75, superclass:5, lit:48).",
+      "enforcement": "gate:manifest (stale + no-description rules, gates/bin/manifest.ts:100-117); test/node/manifest.test.ts:2270-2338; 15 manifest plants under gates/plants/manifest/.",
+      "transitive": "Discovery is non-recursive today (:297 readdirSync; :314-316 dirname===src); R-04 makes it recursive + any-depth + basename mapping (probe P-3). Coupled: sourcePath inverse (:124-128) and gate finding location (gates/bin/manifest.ts:109) — plan finding F-3.",
+      "exceptions": "None approved at design time; the basename mapping is this mission's intentional change with byte-identity acceptance (P-3 mechanics proven; full-tree regenerated check is the W3 stop condition).",
+      "positive": "Regenerated manifest byte-identical to the committed one (P-3 unmigrated-tree check observed; W3 migrated-tree stop condition).",
+      "negative": "A dropped/added/duplicated definition or a stale member fails the gate's stale rule or the counts test.",
+      "error": "Generator throws (outside-src reference, missing source, ambiguous superclass, no element module) → gate exit 2; both preserved error messages verified in P-3.",
+      "lifecycle": "Regeneration step documented (pnpm --filter @ocelle/elements run manifest, packages/elements/package.json:77); plant expectations reviewed whenever the gate set changes."
+    },
+    {
+      "id": "INV-004",
+      "rule": "Test inventory and environments: all 261 element-package test files keep exactly one vitest project + environment; none skipped, weakened, deleted or silently undiscovered; the dual-basename touch routing is preserved (harness, data-table, tooltip exist at both top level and test/browser/ and route to two projects each; inventory rows key on full paths).",
+      "authority": "vitest.config.ts:132-134 (excludes), :198-211 (elements), :216-228 (elements-touch), :233-238 (elements-node), :243-249 (elements-build), :255-261 (elements-browser), :267-273 (elements-browser-file); gates/bin/test-shards.ts:30-31 (identity [project, file]).",
+      "enforcement": "CI unit-tests shards via gates/bin/test-shards.ts plan; gate:test-lint; R-09 reconciliation joined against the committed W1 inventory JSON by packages/elements/scripts/check-test-inventory.ts <inventory> <plan> <wave> at every wave gate (PLAN-TESTABILITY-1-003; exact join semantics — six-elements-project scope, file ∪ target join key, undiscovered + extra-entry exit 1 with a committed mission-added allowlist, per-wave strictness: PLAN-FRESH-2-002).",
+      "transitive": "7 top-level test/*.touch.test.ts run in elements-touch; 3 test/browser/*.touch.test.ts run in elements-browser; both harness.touch.test.ts copies exist (test/harness.touch.test.ts and test/browser/harness.touch.test.ts) — the earlier 'does not exist' claim was false (round-1 finding PLAN-TESTABILITY-1-001; supersedes plan finding F-2's correction note). Element-owned tests move with their elements (entry tests as ocelle-<short>.entry.test.ts — 52 element-owned files with variant suffixes kept (the card tag owns three distinct suites: ocelle-card, ocelle-card-order, ocelle-card-order-reverse — never collapsed, FR-006/FR-021; PLAN-FRESH-3-001); entry-root stays); shared infrastructure stays under test/.",
+      "exceptions": "The routing quirk as it actually exists: top-level touch → elements-touch, browser touch → elements-browser (vitest.config.ts:200, 218-219, 258-259); extended globs must never match test/**/*.touch.test.ts; the .entry.test.ts suffix routes to elements and is not excluded (elementExcluded (:132-134) excludes the test/node|build|browser|browser-file dirs; the top-level touch exclusion is the elements project's own extra exclude entry (:200) — PLAN-FRESH-2-006).",
+      "positive": "Pre/post join of the globTestSpecifications identity ([project, file], gates/bin/test-shards.ts:30-31) against the committed inventory empty modulo intended relocations, each relocation keeping its (project, environment).",
+      "negative": "Any unclassified, re-environmented or undiscovered file is red (R-09 red condition).",
+      "error": "A relocated test whose imports fail to resolve fails the run (red); it is never silently skipped.",
+      "lifecycle": "Inventory regenerated per wave; gates/lib/test-evidence.ts:141-154 measuredSeconds keys updated in the same wave as each relocation."
+    },
+    {
+      "id": "INV-005",
+      "rule": "Story identity chain: 452 story IDs = sanitize(title)--sanitize(name); baselines <id>.<theme>.png (904 files); a11y exceptions keyed by story ID; preserving IDs ⇔ preserving every title and story name verbatim.",
+      "authority": "storybook@10.6.5 dist/_browser-chunks/chunk-NULBREPZ.js:19-24 (sanitize/toId) and dist/core-server/index.js:16885 (toId(title, name)); gates/lib/visual-verdict.ts:66-71 (baseline names), :158-164 (stray baselines); gates/lib/a11y-exceptions.ts:90-96 (plan-row match).",
+      "enforcement": "gate:storybook-build (parseIndex count, gates/lib/storybook-build.ts:155-161); visual/axe gates over 904 story-themes; storybook/test/integration/* hard-coded ID assertions; stray-baseline detection fails any ID change.",
+      "transitive": "Story file location does not affect IDs (P-5: importPath changed, IDs identical); tags do not affect IDs (P-4 experiment); only titles/names do. The sidebar tree is title-driven client-side; no manager-side grouping API exists in 10.6.5 (P-4).",
+      "exceptions": "None: P-4 disproved an ID-preserving grouping mechanism; operator decision (MOES-Media, 2026-12-28, freeze) froze the navigation structure and story IDs for this mission; any future reorganisation is a separate mission with its own identity-contract approval.",
+      "positive": "Built index.json story-ID set == the 452-ID baseline (P-4/P-5 receipts).",
+      "negative": "Any ID change fails stray-baseline detection and the visual gate (a baseline diff is a failure, not an update).",
+      "error": "A story that fails to index fails gate:storybook-build (exit 1, naming the file, gates/lib/storybook-build.ts:78-82).",
+      "lifecycle": "Baselines are committed records; this mission never regenerates them (quickstart.md §4 stop condition)."
+    },
+    {
+      "id": "INV-006",
+      "rule": "Gate registry six-place registration and plant non-vacuity: every gate id appears in gates/gates.json, a ci.yml job, gates/lib/registry.ts fr020 and specs/001-repository-foundation/contracts/ci-checks.md — plus the gates/test/integration/plants-robustness.test.ts:186 count pin (fifth place) and the root package.json gate:architecture script (sixth place; 18 gate:* scripts match the 18 gates.json ids at base, plus gate:plants) — places 1–4 are mechanically enforced by checkRegistry + ci-checks-contract.ts:281, places 5–6 are not (PLAN-FRESH-3-006); each gate ships fail/pass/error plants.",
+      "authority": "gates/lib/registry.ts:22-45 (fr020 list), :170-183 (checkRegistry findings no-registry-entry/no-ci-job/not-fr-020); gates/gates.json (18 entries); .github/workflows/ci.yml (job keys); specs/001-repository-foundation/contracts/ci-checks.md.",
+      "enforcement": "gate:plants registry check; gates/test/gates-readme.test.ts pins gates/README.md; ci-checks-contract.ts:281 enforces the contract row.",
+      "transitive": "The new architecture gate must register in all six places (the four mechanically enforced + the plants-robustness count pin + the root package.json gate:architecture script; places 5–6 have no mechanical enforcement — the W8 same-wave checklist carries both; R-10; PLAN-FRESH-1-007 + PLAN-FRESH-3-006); registration lands in W8 — the first placement-conforming wave (PLAN-ARCHITECTURE-1-003); omission fails CI rather than shipping silently.",
+      "exceptions": "None: additive registration only; no threshold, policy or required-check change (issue non-goals; FR-022).",
+      "positive": "checkRegistry reports no missing entries on the candidate.",
+      "negative": "A gate missing from any of the four mechanically enforced places is a finding at the owning file.",
+      "error": "Plant error cases exit 2 on malformed input per the gate convention (contracts/architecture-gate.md §Exit codes).",
+      "lifecycle": "Registry updated in the same wave the gate lands (W8); README updated in the same wave (gates-readme.test.ts)."
+    },
+    {
+      "id": "INV-007",
+      "rule": "Constitution invariants and dependency policy: strict CSP, token-only styling, offline support, exact pins with a committed lockfile (constitution :153); the issue's no-new-dependencies default carries one operator-fork exception (IMP-031); @ocelle/tokens and @ocelle/styles architecture unchanged.",
+      "authority": ".specify/memory/constitution.md v1.3.1 (:217; Principles II/IV/VII); pnpm-workspace.yaml (minimumReleaseAge 10080, allowBuilds); packages/elements/package.json:79-84 (lit 3.3.3 only runtime dep; tokens peer).",
+      "enforcement": "gate:csp, gate:pins, gate:style-lint (token-only), gate:contrast, gate:brand-rules.",
+      "transitive": "Staging-flatten adds build-time tooling only (no runtime code); the architecture gate uses the already-pinned TypeScript 6.0.3 compiler API (root devDependency) — no new dependency. The devDependency declaration (operator fork (a)) is a dependencies-ownership change (IMP-031), not a runtime dependency.",
+      "exceptions": "One operator-fork exception (PLAN-A11Y-SECURITY-1-001 (a), 2026-12-28): @storybook/html-vite exact pin 10.6.5 as a packages/elements devDependency declaration — already locked for the storybook workspace, so the pins gate (exact pins + offline-frozen install + release-age) verifies; the W8 red/green task bounds it (RISK-011). Otherwise none; the plan's Complexity Tracking is empty (plan.md §Constitution Check).",
+      "positive": "CSP/pins/style-lint/contrast/brand gates green on the candidate.",
+      "negative": "An unpinned or new dependency, or a CSP violation, fails the owning gate.",
+      "error": "n/a — gates exit non-zero on violation through the standard findings wire format (gates/lib/findings.ts:38).",
+      "lifecycle": "The new Atomic-Design constitutional principle follows the separate amendment process (constitution :211-213: PR + operator approval + /speckit-constitution + semver); the amendment is in mission scope (fork (a), PLAN-FRESH-1-004) and is drafted in the design phase (PLAN-FRESH-2-001): the design-phase draft is the mission artifact constitution-amendment.md, operator approval at the design gate is the SC-007 approved record, the constitution.md change lands with the mission's governance step (not in W1, which carries the approved record only), adoption requires operator approval via the prescribed flow."
+    },
+    {
+      "id": "INV-008",
+      "rule": "Mutation scope honesty: changed-line mutation covers package source including co-located scenarios under src/components/; relocated element-owned fixtures whose only consumers are mutation-excluded projects are a targeted exclusion (ranges.ts, from W5); no blanket exclusion of moved files; shard weights stay honest.",
+      "authority": "gates/lib/mutation/ranges.ts:27-43 (scopePathspecs: :(glob)packages/*/**/*.ts with excludes for **/test/**, **/*.test.ts, **/*.stories.ts, dist); gates/lib/test-evidence.ts:141-154 (measuredSeconds exact [project, file] keys).",
+      "enforcement": "gate:mutation (CI changed-line shards); equivalent-mutant records with evidence for survivors.",
+      "transitive": "Co-located scenarios/fixtures under src/components/ match the scope pathspec and are NOT excluded by **/test/** (they are not under test/) — scenarios in scope by construction (R-05 decision); relocated element-owned fixtures are the targeted exclusion from W5 (PLAN-TESTABILITY-1-005).",
+      "exceptions": "Targeted exclusion only (PLAN-TESTABILITY-1-005; IMP-032): packages/elements/src/components/**/fixtures/** in scopePathspecs from W5 — fixtures never ship (FR-018) and mirror the existing **/test/** treatment; their consumers (elements-browser/elements-browser-file) never run under any mutation configuration, so inclusion would be structural NoCoverage (a located finding, gates/lib/mutation/report.ts:170). Blanket exemption of moved files remains forbidden (issue compatibility constraints; FR-022).",
+      "positive": "Mutants in relocated files are judged by their consuming tests; survivors carry equivalent-mutant records with evidence.",
+      "negative": "A weakened or exempted mutation scope is a review rejection (gates are not negotiation surfaces, quickstart.md §Stop conditions).",
+      "error": "n/a — the mutation verdict fails the gate on uncovered/unchecked lines (gates/README.md:29).",
+      "lifecycle": "measuredSeconds keys updated in the same wave as each relocation; no gate depends on them (honesty fix, test-evidence.ts:137-140 comment)."
+    },
+    {
+      "id": "INV-009",
+      "rule": "Basename uniqueness: no two files of the staged/shipped module set (element files, private helpers, shared modules, root index.ts, browser.ts) share a basename across the migrated tree (shipped-name uniqueness for the flat dist contract and the manifest mapping); barrels/tests/scenarios/fixtures/stories are excluded — never staged (PLAN-ARCHITECTURE-1-004).",
+      "authority": "contracts/build-mechanism.md §Failure behaviour (collision → build error); R-10 duplicate-basename rule; today's flat tree has 91 distinct basenames (verified by listing packages/elements/src).",
+      "enforcement": "Planned: flatten-for-build collision check (W2) and the architecture gate duplicate-basename rule over the same set (W8 — the gate's registration wave); both are additive checks, no existing gate changes.",
+      "transitive": "Single-importer private helpers keep their basenames when moved into component directories (R-07); a collision would break INV-001 (dist names) and INV-003 (manifest mapping); the five component-dir barrels named index.ts are intentional and outside the staged set.",
+      "exceptions": "None.",
+      "positive": "The staging transform and the architecture gate pass on the migrated tree.",
+      "negative": "A duplicate basename fails the staging transform (non-zero exit naming both files) and the gate rule.",
+      "error": "Collision error names both colliding files (contracts/build-mechanism.md §Failure behaviour).",
+      "lifecycle": "Re-checked every wave (the build runs in the wave gate commands, quickstart.md §3)."
+    },
+    {
+      "id": "INV-010",
+      "rule": "Historical records are immutable: specs/, ops/, triage/ and reviews/ evidence naming old flat paths is never bulk-rewritten to match the new layout.",
+      "authority": "Issue #174 ('Historical specs, ops, triage and review evidence are immutable project records'); triage/076-component-colocation-atomic-design.md out_of_scope.",
+      "enforcement": "Mission PR diff scope (only mission files; draft PR stacked on the pinned workflow branch); tooling/speckit/bin/scope-check.sh per role.",
+      "transitive": "Living docs (package/gates/storybook READMEs) are updated in the same wave as the layout change; historical records are not.",
+      "exceptions": "None.",
+      "positive": "The PR diff contains only mission artifacts plus living-doc updates.",
+      "negative": "A bulk rewrite of historical paths is a review rejection.",
+      "error": "n/a — a process invariant; a violation surfaces as a PR-diff review finding, not a gate exit.",
+      "lifecycle": "Checked per PR (orchestrator diff-scope discipline)."
+    },
+    {
+      "id": "INV-011",
+      "rule": "Component-owned styling is separated: every styled element (52 of 53 — ocelle-form-input.ts carries no css literal and gets none) has ocelle-<short>.styles.ts beside its element module (FR-004); the staging transform reconstructs the element module exactly from the byte-exact @ocelle-styles-record header (exact reconstruction — PLAN-ARCHITECTURE-2-001), so styles files are never staged and no new dist file appears.",
+      "authority": "spec.md FR-004; issue #174 (co-located styles); operator fork decision PLAN-ARCHITECTURE-1-002 (a) recorded in reviews/plan/round-1/refute.md (2026-12-28).",
+      "enforcement": "staging transform styles-inlining rule (contracts/build-mechanism.md §Pipeline); probe P-1 round-2 re-run (staged sources byte-equal to the flat baseline on the real import shapes — combined lit imports, composed styles arrays, anchored sheet side effect, standalone css import; emitted .js/.d.ts byte-identical); test/build/build.test.ts dist assertions unchanged.",
+      "transitive": "manifest generator unaffected — styles files never match the element regex and are never superclass sources (verified against the generator's filters; P-3 receipt note); the W1 inventory records the 52 styled elements + the form-input exception.",
+      "exceptions": "ocelle-form-input.ts (unstyled at base — the only element without a css literal) gets no styles file (spec edge case).",
+      "positive": "P-1 round-2 re-run observed: exact-reconstruction staging reproduces the flat baseline sources and build byte-for-byte (.js/.d.ts equal; maps differ only in sources).",
+      "negative": "A styles file reaching dist/, or a non-byte-equal staged module, fails P-2a/P-2b (the W2 / pre-W4 stop conditions — PLAN-FRESH-2-004) or the staging collision check.",
+      "error": "An unmapped styles-import shape fails the staging transform with a non-zero exit (contracts/build-mechanism.md §Failure behaviour); no silent fallback.",
+      "lifecycle": "Re-verified per wave: the dist byte-list comparison (quickstart.md §1/§3) covers the styles round-trip."
+    }
+  ],
+  "impact": [
+    {
+      "id": "public-api",
+      "status": "impacted",
+      "evidence": "packages/elements/package.json:6-63 (root + 53 individual + browser + manifest exports), src/index.ts:13-84 (53 classes + 17 type names), src/browser.ts:4, 53 test/entry-*.test.ts, test/build/pack.test.ts:21-35, test/node/manifest.test.ts:2297-2305. The surface is preserved exactly; only source locations change.",
+      "obligations": [
+        {
+          "id": "IMP-001",
+          "consumer": "src/index.ts root barrel and every importer of the @ocelle/elements root",
+          "baseline": "53 class exports + 17 type names (8 export type{} lines incl. the 9-name workflow-canvas block), src/index.ts:13-84 at 1010cd62",
+          "source": "packages/elements/src/index.ts:13-84",
+          "decision": "preserve",
+          "decisionEvidence": "FR-014/FR-015; spec US1; triage 076 semver PATCH (surface-preserving refactor)",
+          "verification": "Export name set equality via the root-barrel assertions in test/build/build.test.ts and the packed-surface comparison (SC-002); entry tests unchanged."
+        },
+        {
+          "id": "IMP-002",
+          "consumer": "Consumers importing @ocelle/elements/ocelle-<short>.js (53 entry points) and their registration side effects",
+          "baseline": "package.json:8-60 maps each ./ocelle-<short>.js → ./dist/ocelle-<short>.js; 53 test/entry-*.test.ts assert single-element registration (e.g. test/entry-button.test.ts:1-12)",
+          "source": "packages/elements/package.json:8-60; packages/elements/test/entry-button.test.ts:1-12",
+          "decision": "preserve",
+          "decisionEvidence": "FR-015 (every individual import and its registration/side-effect semantics); issue compatibility constraints",
+          "verification": "Entry tests pass in unchanged environments; manifest module paths == exports targets (test/node/manifest.test.ts:2297-2305)."
+        },
+        {
+          "id": "IMP-003",
+          "consumer": "Bundler-less hosts (the Ocelle console) loading ./browser.js",
+          "baseline": "package.json:61 → dist/browser/ocelle-elements.js; vite.browser.config.ts:16-24 (lib entry src/browser.ts, self-contained, banner); src/browser.ts:4",
+          "source": "packages/elements/vite.browser.config.ts:16-24; packages/elements/src/browser.ts:4",
+          "decision": "preserve",
+          "decisionEvidence": "FR-015; build-mechanism contract §Pipeline step 4 (built from the real nested src/browser.ts; bundling is nesting-agnostic)",
+          "verification": "Browser-build assertions in test/build/build.test.ts:14-21 (self-contained, Lit production build, defines ocelle-icon/ocelle-brand-mark) pass unchanged."
+        },
+        {
+          "id": "IMP-004",
+          "consumer": "Manifest consumers reading ./custom-elements.json and the customElements field",
+          "baseline": "package.json:62 (export) and :64 (customElements field)",
+          "source": "packages/elements/package.json:62-64",
+          "decision": "preserve",
+          "decisionEvidence": "FR-016; spec 045 shipped-path contract",
+          "verification": "test/build/pack.test.ts:31-35 (custom-elements.json in the packed list); manifest gate green."
+        },
+        {
+          "id": "IMP-005",
+          "consumer": "pnpm pack content and shipped file-path contracts",
+          "baseline": "files list package.json:65-74 (dist, custom-elements.json, licenses, README, CHANGELOG, LICENSE, NOTICE, THIRD_PARTY_NOTICES); flat dist names",
+          "source": "packages/elements/package.json:65-74; packages/elements/test/build/pack.test.ts:21-35",
+          "decision": "preserve",
+          "decisionEvidence": "FR-015/FR-018; issue 'documented shipped file-path contracts'",
+          "verification": "pnpm pack --dry-run listing unchanged (P-2b, pre-W4 — the migrated-tree pack-listing comparison, research R-03); pack.test.ts passes."
+        }
+      ]
+    },
+    {
+      "id": "build-packaging",
+      "status": "impacted",
+      "evidence": "packages/elements/tsconfig.json:4-5 (rootDir src/outDir dist), package.json:76 (build script), tsconfig.base.json:1-23 (compiler options), vite.browser.config.ts, .gitignore:8-9. The build gains a staging step; the emitted staged dist contract is unchanged (probe P-1; round-1 re-run incl. styles inlining).",
+      "obligations": [
+        {
+          "id": "IMP-006",
+          "consumer": "The @ocelle/elements module build (tsc mirror) and every dist/ consumer",
+          "baseline": "tsconfig.json:4-5; build script package.json:76 (tsc && vite build && cp notices); 91 flat src files mirror 1:1",
+          "source": "packages/elements/tsconfig.json:4-5; packages/elements/package.json:76",
+          "decision": "intentional-change",
+          "decisionEvidence": "research.md R-03 staging-flatten; probe P-1 passed (receipt contracts/probe-evidence/p1-staging-flatten.md); tsconfig.build.json added and the build script gains the staging step (contracts/build-mechanism.md §Pipeline); dist output contract unchanged; round-1: extracted styles files are inlined back by the staging transform (R-13), so the staged dist set stays byte-identical (P-1 round-1 re-run, receipt amended); round-2: exact-reconstruction styles inlining from the @ocelle-styles-record header (PLAN-ARCHITECTURE-2-001), P-1 round-2 re-run on the real import shapes (receipt amended)",
+          "verification": "P-2a (W2, unmigrated tree) / P-2b (pre-W4, migrated tree) staged-dist byte-identity (implementation-phase stop conditions — PLAN-FRESH-2-004); P-1 round-2 re-run passed (exact reconstruction + byte-equality on the real import shapes); test/build graph assertions pass unchanged."
+        },
+        {
+          "id": "IMP-007",
+          "consumer": "Vite browser build (entry src/browser.ts)",
+          "baseline": "vite.browser.config.ts:22 (lib entry src/browser.ts, outDir dist, emptyOutDir false)",
+          "source": "packages/elements/vite.browser.config.ts:16-24",
+          "decision": "preserve",
+          "decisionEvidence": "build-mechanism contract §Pipeline step 4: unchanged, built from the real nested src/browser.ts; round-1 (PLAN-FRESH-1-008): the bundle is excluded from the P-2a/P-2b byte-comparison and asserted against its observable contract",
+          "verification": "Browser-build checks (IMP-003) and the bundle's observable-contract assertions per test/build/build.test.ts (self-contained, banner, Lit production); the bundle is excluded from the P-2a/P-2b byte-comparison (PLAN-FRESH-1-008)."
+        },
+        {
+          "id": "IMP-008",
+          "consumer": "Repository hygiene for the generated staging tree",
+          "baseline": "No .staging/ today; .gitignore:8-9 covers node_modules/ and packages/*/dist/",
+          "source": ".gitignore:8-9",
+          "decision": "intentional-change",
+          "decisionEvidence": "contracts/build-mechanism.md: .staging/ gitignored, never committed, removed after build",
+          "verification": "git status clean after a build; the .gitignore entry lands in W2."
+        }
+      ]
+    },
+    {
+      "id": "stories-visual-accessibility",
+      "status": "impacted",
+      "evidence": "storybook/.storybook/main.ts:15 (flat stories glob), storybook/test/unit/main.test.ts:11 (verbatim pin), storybook/README.md:10 + test/unit/readme.test.ts:20 (pin), gates/lib/visual-verdict.ts:66-71/158-164, gates/lib/a11y-exceptions.ts:90-96, 904 baseline files, built index 452 IDs (P-4 receipt); storybook/stories/anchored-popover.ts+.css (the only element-story helper — recorded story-shared, IMP-034); gates/bin/story-evidence.ts story path model (:302/:329/:1051 — extended in W8, IMP-033).",
+      "obligations": [
+        {
+          "id": "IMP-009",
+          "consumer": "visual + axe gates, storybook/baselines/ (904 png), integration ID assertions",
+          "baseline": "452 story IDs (P-4 baseline receipt); visual-verdict.ts:66-71 baseline names <id>.<theme>.png; stray-baseline detection :158-164",
+          "source": "gates/lib/visual-verdict.ts:66-71; storybook/baselines/ (904 files)",
+          "decision": "preserve",
+          "decisionEvidence": "Constitution Principle V; FR-020; P-4/P-5 receipts show IDs invariant under location and tags",
+          "verification": "gate:storybook-build count 452 + built ID set == baseline; visual gate zero baseline diff (CI)."
+        },
+        {
+          "id": "IMP-010",
+          "consumer": "axe gate exception matching (storybook/a11y-exceptions.json)",
+          "baseline": "1190-line exception file keyed by story ID; gates/lib/a11y-exceptions.ts:90-96 plan-row match",
+          "source": "storybook/a11y-exceptions.json; gates/lib/a11y-exceptions.ts:90-96",
+          "decision": "preserve",
+          "decisionEvidence": "FR-020; Constitution III (IDs preserved ⇒ keys stay valid)",
+          "verification": "axe gate unchanged; no exception-file edits in the mission."
+        },
+        {
+          "id": "IMP-011",
+          "consumer": "storybook/.storybook/main.ts stories glob and its pins",
+          "baseline": "stories: [\"../stories/*.stories.ts\"] (main.ts:15); verbatim assertion main.test.ts:11; README line storybook/README.md:10 pinned by readme.test.ts:20",
+          "source": "storybook/.storybook/main.ts:15; storybook/test/unit/main.test.ts:11; storybook/README.md:10",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-06.1 glob extension; P-5 proves the extended glob resolves a co-located story with identical IDs (receipt p5-colocated-stories.md); assertions re-pinned in the same wave (intended config change, not a weakened test)",
+          "verification": "main.test.ts and readme.test.ts re-pins pass; P-5 receipt; config-copies gate byte-identity (test_pathspec any-depth, gates/bin/config-copies.ts:12)."
+        },
+        {
+          "id": "IMP-012",
+          "consumer": "Story file locations (45 element-owned stories co-locate; 9 non-element compositions stay)",
+          "baseline": "54 story files flat in storybook/stories/ (45 Elements/*, 6 Workflow Studio/*, Tokens, Base styles, Recipes/Pane action footer)",
+          "source": "storybook/stories/ (listing); storybook/stories/button.stories.ts:10-12 (element imports by relative path)",
+          "decision": "intentional-change",
+          "decisionEvidence": "Issue co-location requirement; R-06.1; P-5: moved story indexed from the component location with identical IDs, no fs.allow needed; the anchored-popover story helper (.ts/.css) is recorded story-shared and stays (PLAN-FRESH-1-003) — the moved story imports it cross-boundary",
+          "verification": "Built index importPath reflects the new location with identical IDs (P-5 receipt); 452-count and ID-set checks; the story-helper exception is recorded in research.md R-06 + contracts/storybook-identity.md and the W1 inventory."
+        },
+        {
+          "id": "IMP-013",
+          "consumer": "Sidebar navigation grouping (issue: organise by Atomic Design layer)",
+          "baseline": "Navigation driven solely by title strings; no tags/manager annotations today (main.ts:13-29); storybook@10.6.5 toId is title/name-only and tags are a manager filter facet",
+          "source": "storybook@10.6.5 dist/_browser-chunks/chunk-NULBREPZ.js:19-24; dist/core-server/index.js:16885; dist/manager/runtime.js (TagsFilterFn/tagFilter)",
+          "decision": "preserve",
+          "decisionEvidence": "P-4 negative finding (receipt contracts/probe-evidence/p4-storybook-navigation.md): Storybook 10.6.5 has no ID-preserving navigation-grouping mechanism; operator decision (MOES-Media, 2026-12-28, freeze option) freezes the navigation structure and story IDs for this mission — the R-06.2 fallback is adopted; any future navigation reorganisation is a separate mission with its own identity-contract approval",
+          "verification": "Built index entries/titles unchanged (P-4 experiment receipt); the decision is recorded in research.md R-06, contracts/storybook-identity.md and plan.md (commit 28a9d896f)."
+        },
+        {
+          "id": "IMP-033",
+          "consumer": "gates/bin/story-evidence.ts story-phase scoping (implementationStoryPath / changedImplementationStory)",
+          "baseline": "implementationStoryPath (:302) matches storybook/stories/** only; :329 throws otherwise; changedImplementationStory (:1051) keys on the same model",
+          "source": "gates/bin/story-evidence.ts:302,329,1051",
+          "decision": "intentional-change",
+          "decisionEvidence": "PLAN-FRESH-1-009: W8 same-wave extension of the path model to the component directories, with its tests (gates/test/story-legacy-inputs.test.ts, gates/test/story-phase.test.ts, gates/test/integration/test-workflow-evidence.test.ts) updated in the same wave",
+          "verification": "W8: story-evidence tests green on the moved-story fixture; the story phase sees the component-dir stories."
+        },
+        {
+          "id": "IMP-034",
+          "consumer": "storybook/stories/anchored-popover.ts + .css mutation coverage",
+          "baseline": "helper lines are in storybook mutation scope; the only exercising test is storybook/test/unit/browser/anchored-popover.test.ts (storybook-browser project, main mutation config)",
+          "source": "vitest.mutation.elements.config.json (elements+elements-touch only); gates/lib/mutation/ranges.ts:27-41",
+          "decision": "preserve",
+          "decisionEvidence": "PLAN-FRESH-1-003: the helper stays story-shared — co-locating it would place its lines in the elements group, whose mutation config does not run its only exercising test (structural NoCoverage); render.ts is the precedent; the W1 inventory records the exception; if a future wave co-locates it, the mutation exclusion must move with it",
+          "verification": "mutation gate on the W8 candidate covers the helper unchanged; R-06 + contracts/storybook-identity.md record the exception."
+        }
+      ]
+    },
+    {
+      "id": "mutation",
+      "status": "impacted",
+      "evidence": "gates/lib/mutation/ranges.ts:27-43 (scope pathspecs), gates/lib/test-evidence.ts:141-154 (measuredSeconds), eslint.test.config.ts:20 (test-lint files), gates/README.md:29 (mutation row). Co-located scenarios under src/components/ fall inside the existing scope pathspec and outside the **/test/** exclude; relocated element-owned fixtures are the targeted exclusion from W5 (IMP-032).",
+      "obligations": [
+        {
+          "id": "IMP-014",
+          "consumer": "gate:mutation changed-line shards and the element-source vs rest configuration split",
+          "baseline": "ranges.ts:27-43 pathspecs; element source packages/elements/src/** runs under stryker.elements.config.json (in-process elements project), everything else under stryker.config.json (gates/README.md:29)",
+          "source": "gates/lib/mutation/ranges.ts:27-43; gates/README.md:29",
+          "decision": "preserve",
+          "decisionEvidence": "R-05 decision: co-located scenarios under src/components/ are in scope; relocated element-owned fixtures are the targeted exclusion (IMP-032); no blanket exclusion (issue forbids weakening); survivors need equivalent-mutant records with evidence",
+          "verification": "Mutation gate on the candidate detects relocated-file mutants (CI receipt); the only scope edit is the targeted fixture exclusion (IMP-032, W5)."
+        },
+        {
+          "id": "IMP-015",
+          "consumer": "Shard-weight estimates keyed by exact [project, file] strings",
+          "baseline": "test-evidence.ts:141-154: 12 measured keys (e.g. [elements (chromium), packages/elements/test/drawer.test.ts] = 332s)",
+          "source": "gates/lib/test-evidence.ts:141-154",
+          "decision": "intentional-change",
+          "decisionEvidence": "Keys must be updated in the same wave as a move (R-05/R-08); no gate depends on them — a performance-honesty fix (test-evidence.ts:137-140)",
+          "verification": "test-shards plan weights reflect relocated files; no silent shard-balancing degradation."
+        },
+        {
+          "id": "IMP-016",
+          "consumer": "Test-quality lint coverage of co-located test-only helpers",
+          "baseline": "eslint.test.config.ts:20 files: **/*.test.ts, **/*.spec.ts, **/test/**/*.ts, **/*.stories.ts — co-located scenarios/fixtures under src/components/ match neither **/test/** nor *.test.ts and would escape today",
+          "source": "eslint.test.config.ts:20",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-05: extend files with **/*.scenarios.ts and packages/elements/src/components/**/fixtures/**/*.ts (strengthening, not weakening)",
+          "verification": "gate:test-lint covers the moved test-only helpers; lint green on the candidate."
+        },
+        {
+          "id": "IMP-032",
+          "consumer": "gates/lib/mutation/ranges.ts scopePathspecs (mutation scope)",
+          "baseline": "scopePathspecs covers packages/*/**/*.ts with excludes for **/test/**, **/*.test.ts, **/*.stories.ts, **/*.d.ts, dist (ranges.ts:27-41)",
+          "source": "gates/lib/mutation/ranges.ts:27-41; vitest.mutation.config.ts (elements-browser/elements-browser-file excluded); test/browser/fixtures/anchored-popover.ts (sole consumer test/browser/global-setup.ts:107)",
+          "decision": "intentional-change",
+          "decisionEvidence": "PLAN-TESTABILITY-1-005: relocated element-owned fixtures whose only consumers are mutation-excluded projects yield structural NoCoverage (a located finding, gates/lib/mutation/report.ts:170); the W5 wave (first fixture relocation) adds packages/elements/src/components/**/fixtures/** to the excludes — targeted, mirrors **/test/**, fixtures never ship (FR-018); test/fixtures/list-detail-controls.ts stays in scope (test/list-detail.test.ts:3 imports it under the elements mutation configuration)",
+          "verification": "mutation gate on the W5+ candidate: no NoCoverage finding for the relocated fixtures; scenario mutants still detected."
+        }
+      ]
+    },
+    {
+      "id": "manifest-registration",
+      "status": "impacted",
+      "evidence": "packages/elements/scripts/manifest.ts:46/114-121/124-128/162-175/238-306/297/314-316/353-392/394-404; gates/bin/manifest.ts:100-117; 15 plants under gates/plants/manifest/; test/build/manifest-paths.test.ts:61-73; test/node/manifest.test.ts:2270-2338. P-3 proves the R-04 mechanics (receipt p3-manifest-recursive-discovery.md).",
+      "obligations": [
+        {
+          "id": "IMP-017",
+          "consumer": "Manifest generation (pnpm --filter @ocelle/elements run manifest) and gate:manifest",
+          "baseline": "selectSources non-recursive readdirSync (manifest.ts:297); isElementModule requires dirname===src (:314-316); shippedPath maps src/<p>.ts → dist/<p>.js (:114-121)",
+          "source": "packages/elements/scripts/manifest.ts:297; packages/elements/scripts/manifest.ts:314-316",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-04 recursive discovery + any-depth element rule + basename mapping; P-3 mechanics probe passed (flat dist paths, one definition per element, cross-directory superclass chain, preserved errors, byte-identical unmigrated regeneration); extracted styles files are never manifest modules (element regex excludes dotted basenames; styles modules never superclass sources — verified against the generator's filters; P-3 receipt note)",
+          "verification": "Byte-identical regeneration on the migrated tree (W3 stop condition) + the 15 manifest plants keep their expected findings."
+        },
+        {
+          "id": "IMP-018",
+          "consumer": "gate:manifest no-description finding locations",
+          "baseline": "gates/bin/manifest.ts:109 location packages/elements/<sourcePath(element.path)>; sourcePath (:124-128) is the strict inverse dist/<p>.js → src/<p>.ts",
+          "source": "gates/bin/manifest.ts:109; packages/elements/scripts/manifest.ts:124-128",
+          "decision": "intentional-change",
+          "decisionEvidence": "Plan finding F-3: contracts/manifest-mapping.md's claim that locations 'become the nested source path automatically' is false under the basename mapping the same contract mandates; W3 must resolve the inverse (e.g. recursive basename→source lookup) so locations name real files; round-1 (PLAN-ARCHITECTURE-1-007) confirms — contracts/manifest-mapping.md §Gate now states the W3 obligation instead of the false 'automatically' claim",
+          "verification": "On a nested fixture, no-description findings name existing nested source paths (W3 check)."
+        },
+        {
+          "id": "IMP-019",
+          "consumer": "Manifest plants (gates/plants/manifest/, 15 cases)",
+          "baseline": "break-missing, break-not-json, break-outside-reference, fail-lost-attribute, fail-no-definition, fail-source-path, fail-stale-property, fail-undescribed-attribute/-css-part/-css-property/-event/-property/-slot, pass-reordered, pass-repository (15 dirs; research.md R-04 and contracts/manifest-mapping.md say 14 — plan finding F-4)",
+          "source": "gates/plants/manifest/ (listing)",
+          "decision": "preserve",
+          "decisionEvidence": "R-04: any-depth discovery still finds src/ocelle-plant.ts; the break-outside-reference error path stays valid (P-3 preserved the outside-src throw)",
+          "verification": "gate:plants manifest cases keep their expected findings on the migrated tree (W3)."
+        },
+        {
+          "id": "IMP-020",
+          "consumer": "test/node/manifest.test.ts repository assertions (dist→src counterpart lookup)",
+          "baseline": "manifest.test.ts:2271 sourceFile() maps dist/<p>.js → src/<p>.ts (flat assumption); :2273-2305 count/definition/exports-target assertions",
+          "source": "packages/elements/test/node/manifest.test.ts:2271",
+          "decision": "intentional-change",
+          "decisionEvidence": "contracts/manifest-mapping.md: the counterpart lookup uses the ShippedMapping inverse, updated in the same wave",
+          "verification": "manifest.test.ts assertions pass unchanged on the migrated tree (W3)."
+        }
+      ]
+    },
+    {
+      "id": "governance-evidence",
+      "status": "impacted",
+      "evidence": "gates/gates.json (18 entries), gates/lib/registry.ts:22-45/170-183, .github/workflows/ci.yml (job keys), specs/001-repository-foundation/contracts/ci-checks.md, .specify/memory/constitution.md:205-217 (Governance, v1.3.1), gates/test/gates-readme.test.ts.",
+      "obligations": [
+        {
+          "id": "IMP-021",
+          "consumer": "The new architecture gate's registration and plant infrastructure",
+          "baseline": "18 gates registered in the four mechanically enforced places; no architecture gate exists; checkRegistry (registry.ts:170-183) enforces the four-place inventory; the plants-robustness count pin and the root package.json gate:* scripts are the two further registration places, unenforced (PLAN-FRESH-3-006)",
+          "source": "gates/gates.json; gates/lib/registry.ts:22-45; .github/workflows/ci.yml; specs/001-repository-foundation/contracts/ci-checks.md",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-10 + FR-023: four-place registration enforced by checkRegistry, plus the plants-robustness count pin (fifth place, PLAN-FRESH-1-007) and the root package.json gate:architecture script (sixth place; places 5–6 unenforced — the W8 same-wave checklist carries both, PLAN-FRESH-3-006); registration lands in W8 — the first placement-conforming wave (PLAN-ARCHITECTURE-1-003); fail/pass/error plants required incl. the module-graph-scope exclusion pass case (PLAN-FRESH-1-006); red-first gates/test/architecture.test.ts (Principle VIII); directory names alone are not evidence",
+          "verification": "checkRegistry clean; gate:plants architecture cases fail for the intended reasons and the valid tree passes; the plants-robustness pin is updated in W8; gates/test/architecture.test.ts lands red-first."
+        },
+        {
+          "id": "IMP-022",
+          "consumer": "The proposed constitutional principle (Component Co-location, Encapsulation and Atomic Design Boundaries)",
+          "baseline": "constitution v1.3.1 (:217); Governance :205-215: amendments by PR, operator approval, /speckit-constitution, semver versioning",
+          "source": ".specify/memory/constitution.md:205-217",
+          "decision": "intentional-change",
+          "decisionEvidence": "Issue governance section + FR-025: the principle goes through the prescribed amendment process with operator approval; never adopted by agent action alone; round-1 fork decision PLAN-FRESH-1-004 (a): the amendment is in mission scope; round-2 (PLAN-FRESH-2-001): drafting/proposal moved into the design phase — the design-phase draft is the mission artifact specs/076-component-colocation-atomic-design/constitution-amendment.md, put through /speckit-constitution → PR → operator approval; operator approval at the design gate is the SC-007 approved record; the constitution.md change lands with the mission's governance step, not in W1 (W1 carries the approved record only)",
+          "verification": "An approved, versioned amendment record exists (design-phase proposal constitution-amendment.md → operator approval at the design gate → /speckit-constitution PR through the governance flow, landing with the mission's governance step)."
+        },
+        {
+          "id": "IMP-023",
+          "consumer": "Historical specs/ops/triage/reviews records naming old flat paths",
+          "baseline": "e.g. specs/045-manifest-dist-paths/contracts/manifest-paths.md, gates/README.md historical rows, prior mission reviews",
+          "source": "specs/045-manifest-dist-paths/contracts/manifest-paths.md (historical)",
+          "decision": "preserve",
+          "decisionEvidence": "FR-026 immutability; issue: historical evidence is never bulk-rewritten",
+          "verification": "The PR diff contains no historical-record path rewrites (diff-scope check)."
+        },
+        {
+          "id": "IMP-024",
+          "consumer": "Design-phase artifacts and approval gates (triage, spec, plan, tasks, reviews, execution contract)",
+          "baseline": "Spec Kit workflow at the pinned revision; design stops at the approved design gate; approvals never fabricated, backfilled or inferred",
+          "source": "FR-027/FR-028; triage/076-component-colocation-atomic-design.md (status: approved, decided_by human:MOES-Media)",
+          "decision": "preserve",
+          "decisionEvidence": "Issue governance + isolation contract; design-assurance.md workflow",
+          "verification": "design-evidence.mjs plan-status/execution gates green at the design gate; no implementation before approval."
+        }
+      ]
+    },
+    {
+      "id": "dependencies-ownership",
+      "status": "impacted",
+      "evidence": "Root package.json devDependencies (exact pins), pnpm-workspace.yaml (minimumReleaseAge/allowBuilds/overrides), packages/elements/package.json:79-84 (lit 3.3.3; tokens peer; no devDependencies at base — fork (a) adds one exact-pinned declaration, IMP-031), storybook/package.json (storybook 10.6.5 pins), vitest.config.ts:61-65 (shared command wiring), packages/elements/test/{commands.ts,live.ts,scenarios/,browser/fixtures/}.",
+      "obligations": [
+        {
+          "id": "IMP-025",
+          "consumer": "Dependency policy: exact pins, no new dependencies, lockfile frozen",
+          "baseline": "typescript 6.0.3, vitest 5.0.5, vite 8.3.5, @custom-elements-manifest/analyzer 0.11.0, storybook 10.6.5, playwright 1.64.1, eslint 10.13.0, stylelint 17.16.0, @stryker-mutator/* 10.1.1 (root devDeps); lit 3.3.3 (elements); pnpm-workspace.yaml minimumReleaseAge 10080",
+          "source": "package.json (devDependencies); pnpm-workspace.yaml:1-30; packages/elements/package.json:79-84",
+          "decision": "preserve",
+          "decisionEvidence": "Issue non-goals (no dependency upgrade); R-10: the architecture gate uses the already-pinned TypeScript compiler API — no new deps; pins gate; round-1 amendment (PLAN-A11Y-SECURITY-1-001 (a)): one new devDependency declaration (IMP-031) — the policy itself (exact pins, frozen lockfile, release-age) is unchanged",
+          "verification": "gate:pins green (offline-frozen install); pnpm-lock.yaml gains only the packages/elements importer entry for the already-locked @storybook/html-vite version."
+        },
+        {
+          "id": "IMP-026",
+          "consumer": "@ocelle/tokens and @ocelle/styles package architecture",
+          "baseline": "packages/tokens and packages/styles unchanged; elements peer-depends on tokens (package.json:82-84)",
+          "source": "packages/elements/package.json:82-84",
+          "decision": "preserve",
+          "decisionEvidence": "FR-019; issue ('Keep the @ocelle/tokens and @ocelle/styles package architecture unchanged')",
+          "verification": "No diff under packages/tokens or packages/styles in the mission PR."
+        },
+        {
+          "id": "IMP-027",
+          "consumer": "Shared test Driver ownership (test/commands.ts, test/live.ts, shared scenario bodies, shared fixtures)",
+          "baseline": "vitest.config.ts:61-65 wires commands.ts/live.ts as browser commands; shared bodies under test/scenarios/ and test/browser/fixtures/; element-owned files move with documented ownership",
+          "source": "vitest.config.ts:61-65; packages/elements/test/commands.ts; packages/elements/test/live.ts",
+          "decision": "preserve",
+          "decisionEvidence": "R-05/R-08/R-09: shared infrastructure stays under test/; the R-09 inventory assigns every one of the 261 files an owner (element:<tag> | shared-infra | package-artifact), plus every test/scenarios/ body (63) with owner + target — single-owner bodies co-locate (card→card, busy→button), cross-component bodies stay (button, link) — and those non-.test.ts relocations are reconciled outside the vitest plan join: tree existence of file/target plus a move-set entry per scheduled body; the undiscovered rule applies to test rows only (PLAN-FRESH-3-004, PLAN-ARCHITECTURE-8-001)",
+          "verification": "Shared suites run in unchanged projects; the inventory maps every file with no unclassified row."
+        },
+        {
+          "id": "IMP-031",
+          "consumer": "packages/elements devDependencies + pnpm-lock.yaml + gate:pins / gate:typecheck / gate:lint resolution of co-located stories",
+          "baseline": "packages/elements declares no devDependencies (package.json:79-84); @storybook/html-vite 10.6.5 is a storybook-workspace-only devDependency (pnpm-lock importers); root tsconfig includes **/*.ts; eslint uses projectService",
+          "source": "packages/elements/package.json; pnpm-lock.yaml (storybook importer); pnpm-workspace.yaml (minimumReleaseAge 10080); reviews/plan/round-1/refute.md (PLAN-A11Y-SECURITY-1-001 + standalone-tsc TS2307 re-run)",
+          "decision": "intentional-change",
+          "decisionEvidence": "operator fork decision PLAN-A11Y-SECURITY-1-001 (a) (MOES-Media, 2026-12-28, recorded in reviews/plan/round-1/refute.md): add @storybook/html-vite at exact pin 10.6.5 as a packages/elements devDependency — the version is already locked for the storybook workspace, so the pins gate (exact pins, offline-frozen install, release-age policy) is satisfied; fallbacks (b)/(c) are recorded in research.md R-06.3 as operator-decision alternatives, not auto-selected",
+          "verification": "W8 red/green task: gate:typecheck + gate:lint red before the dependency lands, green after, on the moved-story fixture; gate:pins green under offline-frozen install (RISK-011).; W8 same-wave: gates/lib/affected-manifests.ts elements manifestShape gains devDependencies (with gates/test/affected-manifests.test.ts) so plants --affected selection keeps narrowing once the package.json carries the devDependency (PLAN-FRESH-2-007 — without the shape update every affected selection touching packages/elements/package.json silently degrades to full-set: affected-manifests.ts:24-25, :83-88, :123-133; plant-runner.ts:438-446; plants.ts:508-511)"
+        }
+      ]
+    },
+    {
+      "id": "docs-consumers",
+      "status": "impacted",
+      "evidence": "packages/elements/README.md (consumer-facing), storybook/README.md:10 (story-location line pinned by test/unit/readme.test.ts:20), gates/README.md:29/37/104 (mutation and manifest rows naming packages/elements/src/ocelle-*.ts and plant selection; pinned by gates/test/gates-readme.test.ts).",
+      "obligations": [
+        {
+          "id": "IMP-028",
+          "consumer": "packages/elements/README.md (consumer-facing documentation)",
+          "baseline": "Documents the package's layout and authoring today (flat source paths)",
+          "source": "packages/elements/README.md",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-12a: authoring conventions + architecture rules extend the package README (the consumer-facing seam)",
+          "verification": "The README documents the component-directory convention, barrels and layer classification (W9)."
+        },
+        {
+          "id": "IMP-029",
+          "consumer": "storybook/README.md story-location line and its test pin",
+          "baseline": "storybook/README.md:10 'Stories go in `storybook/stories/<name>.stories.ts`' pinned verbatim by storybook/test/unit/readme.test.ts:20",
+          "source": "storybook/README.md:10; storybook/test/unit/readme.test.ts:20",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-06.1/R-12d: updated in the same wave as the glob extension (P-5 confirmed the pin is load-bearing)",
+          "verification": "readme.test.ts re-pin passes with the new story-location text."
+        },
+        {
+          "id": "IMP-030",
+          "consumer": "gates/README.md gate-table rows and plant-selection text",
+          "baseline": "gates/README.md:37 (manifest row: generates from packages/elements/src/ocelle-*.ts), :104 (plant selection), :29 (mutation row); pinned by gates/test/gates-readme.test.ts",
+          "source": "gates/README.md:29-37,104; gates/test/gates-readme.test.ts:29",
+          "decision": "intentional-change",
+          "decisionEvidence": "R-12b: the gate contract is documented in gates/README.md and updated in the same wave as the gate lands (FR-023 documentation requirement)",
+          "verification": "gates-readme.test.ts passes; the README documents the architecture gate and the new source layout."
+        }
+      ]
+    }
+  ],
+  "assumptionScope": "High-risk empirical assumptions were discovered from research.md's probe register (P-1..P-5) and the triage risks (Storybook identity, manifest shipped-path equivalence, test-classification fragility). P-1 (staging-flatten mechanics), P-3 (recursive manifest discovery + basename mapping), P-4 (ID-preserving Storybook navigation) and P-5 (co-located story glob) were executed as bounded local probes in disposable worktrees/fixtures at the base pin; receipts under contracts/probe-evidence/. P-4 was disproven (no ID-preserving grouping mechanism exists) and resolved by operator decision (MOES-Media, 2026-12-28, freeze option): story IDs and the navigation structure stay unchanged for this mission, story files still co-locate, and any future navigation reorganisation is a separate mission with its own identity-contract approval. RISK-003 is therefore a low-risk assumption citing the negative receipt, and no high-risk probe remains pending. P-2 was split (PLAN-FRESH-2-004) into P-2a (full-tree dist byte-identity on the unmigrated tree — an implementation-phase stop condition for wave W2) and P-2b (full-tree dist byte-identity on the migrated tree — a pre-W4 stop condition); neither is a design-time probe and neither is deliberately listed here as pending; the migrated-tree manifest regeneration likewise stays a W3 stop condition (IMP-017). Remaining assumptions are low-risk and carry rationale + source instead of probes. Round-1 (2026-12-29): P-1 re-run with the styles-inlining rules + byte-identity assertions (RISK-001 probe fields updated; receipt amended); RISK-005/RISK-010 claims aligned to the staged-set scoping and the executable join check (alignment, not lowering); RISK-011 (low, no probe) records the devDependency resolution — the refutation's standalone-tsc TS2307 re-run is its defect evidence and the W8 red/green gate:typecheck + gate:lint task its verification. Round-2 (2026-12-29): probe P-2 split into P-2a (W2, unmigrated tree) and P-2b (pre-W4, migrated tree) — PLAN-FRESH-2-004; P-1 re-run under exact-reconstruction inlining on the real import shapes (PLAN-ARCHITECTURE-2-001), receipt amended. Round-3 (2026-12-29): P-1 re-run covering the shared→component staging-rewrite forms in both post-migration variants (PLAN-FRESH-3-003, receipt amended); registration-list, discovery and entry-naming bodies aligned to the round-3 remedies (PLAN-FRESH-3-006, PLAN-FRESH-3-005, PLAN-FRESH-3-001, PLAN-FRESH-3-004, PLAN-FRESH-3-007, PLAN-FRESH-3-002).",
+  "assumptions": [
+    {
+      "id": "RISK-001",
+      "risk": "high",
+      "claim": "A generated flat staging tree compiled with the repo's compiler options reproduces the flat dist contract (names, .js specifiers, declarations with stripInternal) from nested sources — including the FR-004 styles round-trip (extracted ocelle-<t>.styles.ts reconstructed exactly into the staged element module — exact reconstruction, R-13/PLAN-ARCHITECTURE-2-001) — and the emitted-map source fixup to real nested paths is well-defined.",
+      "source": "research.md R-03; contracts/build-mechanism.md; tsconfig.base.json:1-23; packages/elements/tsconfig.json:4-5.",
+      "rationale": "If staging-flatten cannot mirror the flat contract, the dist/ public-surface contract (spec 045) breaks and fallback option C (nested dist + exports-map change) forces an operator decision. W2's moduleBuild switch (test/browser/global-setup.ts:57-67) consumes the same staging tree, so elements-browser at the wave gate detects any divergence.",
+      "probe": {
+        "status": "passed",
+        "mode": "local",
+        "base": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+        "head": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+        "command": "node flatten.mjs && node check.mjs (round-2 re-run; check.mjs compiles baseline/staging/nested via tsc; disposable synthetic fixture under the system temp dir; standalone TypeScript 6.0.3)",
+        "expected": "Staged set flat (8 modules; no styles files, no barrels); staged sources byte-equal to the flat baseline sources (exact reconstruction: combined lit import restored at its original binding position — never a second lit import line; anchored fragments re-inserted; standalone css line re-inserted at its anchor); emitted set equal (21) with every .js/.d.ts byte-identical; maps deep-equal except sources (staging paths; total injective inverse); nested compile mirrors nesting; exit 0.",
+        "observed": "All assertions observed: staged set {browser.ts, control.ts, index.ts, lit-shim.d.ts, ocelle-alpha.ts, ocelle-beta.ts, ocelle-delta.ts, ocelle-gamma.ts}; staged sources byte-equal to baseline (alpha combined import {LitElement,css,html,nothing} + composed array restored verbatim; beta anchored interactiveStyles + sheet re-inserted before the class doc anchor; gamma standalone css import re-inserted before the type-import anchor); out-staging file set == out-baseline (21 files), all 14 .js/.d.ts byte-identical; maps mappings/names/sourcesContent deep-equal with sources differing (staging vs baseline paths); inverse total (7/7) injective; nested compile mirrored nesting; check.mjs printed P-1-R2 OK and exited 0. Round-3 re-run (2026-12-29): the shared→component side-effect-import form (registration.ts importing the alpha element module — ./ocelle-alpha.ts in the baseline; ./components/atoms/alpha/ocelle-alpha.ts (W4–W7S) and ../components/atoms/alpha/ocelle-alpha.ts (W7S+) post-migration) is covered by the amended rewrite rules: both forms stage to ./ocelle-alpha.ts and the emitted registration.js imports ./ocelle-alpha.js; 9 staged modules, 24 emitted files, all .js/.d.ts byte-identical, maps deep-equal except sources, inverse total (9/9) injective; check.mjs printed P-1-R3 OK and exited 0.",
+        "exit": 0,
+        "toolchain": "node v22.22.2 (local; pinned 26.13.0 — differs, noted); TypeScript 6.0.3 standalone via npm (matches the repo's pinned typescript devDependency).",
+        "evidence": "specs/076-component-colocation-atomic-design/contracts/probe-evidence/p1-staging-flatten.md",
+        "isolation": "Synthetic fixture under the system temp dir with standalone TypeScript; no repository code executed or modified; head records the base pin whose compiler options and layout rules the fixture instantiates (no repo commit was tested)."
+      }
+    },
+    {
+      "id": "RISK-002",
+      "risk": "high",
+      "claim": "Recursive src/ discovery with the any-depth element rule and basename→dist/<basename>.js mapping preserves the manifest contract on a nested tree (flat module paths, one definition per element, cross-directory superclass chain) and the preserved error behaviour (no-element-module, outside-src) still fires.",
+      "source": "research.md R-04; packages/elements/scripts/manifest.ts:114-121,297,314-316,394-404; contracts/manifest-mapping.md.",
+      "rationale": "A silent discovery drop or path-mapping change breaks the public manifest (FR-016) and the spec-045 shipped-path contract. Round-1: extracted styles files never enter the generator's inputs (element regex excludes dotted basenames; styles modules are never superclass sources — verified against the generator's filters; recorded in the P-3 receipt), so the styles extraction does not affect this assumption.",
+      "probe": {
+        "status": "passed",
+        "mode": "local",
+        "base": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+        "head": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+        "command": "node --experimental-strip-types p3-driver.mjs (probe worktree detached at base with three throwaway edits to packages/elements/scripts/manifest.ts; synthetic 2-element nested fixture + empty root + unmigrated-tree regeneration check)",
+        "expected": "Fixture modules exactly [dist/ocelle-probe-alpha.js, dist/ocelle-probe-beta.js] with one definition each; beta inherits label+alphaValue across directories; empty root throws the no-element-module error; shippedPath outside-src throws; unmigrated tree regenerates byte-identically; exit 0.",
+        "observed": "All assertions observed: modules and definitions as expected; beta members [betaValue, alphaValue, label]; both preserved errors thrown with the expected messages; regenerated manifest === committed custom-elements.json; driver printed P-3 OK and exited 0.",
+        "exit": 0,
+        "toolchain": "node v22.22.2 with --experimental-strip-types (local; pinned 26.13.0 — differs, noted); pnpm 12.16.1; @custom-elements-manifest/analyzer 0.11.0; typescript 6.0.3 (worktree install).",
+        "evidence": "specs/076-component-colocation-atomic-design/contracts/probe-evidence/p3-manifest-recursive-discovery.md",
+        "isolation": "Disposable git worktree outside the clone, detached at base (head 1010cd62, throwaway edits uncommitted, worktree removed after the probe); no product change on the mission branch."
+      }
+    },
+    {
+      "id": "RISK-003",
+      "risk": "low",
+      "claim": "Storybook 10.6.5 provides a manager-side mechanism (tags, manager annotations, docs pages) that groups/reorganises sidebar navigation by Atomic Design layer without altering title/name-derived story IDs.",
+      "source": "research.md R-06.2; contracts/storybook-identity.md §Navigation; issue #174 (navigation requirement + operator-decision reservation).",
+      "rationale": "Probe P-4 disproved the claim on a bounded experiment (receipt: contracts/probe-evidence/p4-storybook-navigation.md — toId is title/name-only, tags are a manager filter facet, all 452 story IDs unchanged under a tags experiment): no ID-preserving navigation-grouping mechanism exists in Storybook 10.6.5, so navigation reorganisation would change the identity chain. The operator resolved the tradeoff by freezing (MOES-Media, 2026-12-28, freeze option): story IDs and the navigation structure stay unchanged for this mission, story files still co-locate, and any future reorganisation is a separate mission with its own identity-contract approval. The design no longer depends on any navigation mechanism, so no probe remains; the receipt is retained as evidence."
+    },
+    {
+      "id": "RISK-004",
+      "risk": "high",
+      "claim": "An element-owned story moved into packages/elements/src/components/<layer>/<short>/ resolves through an extended stories glob and keeps its story ID with the total ID set unchanged, without an fs.allow entry for the build.",
+      "source": "research.md R-06.1; storybook/.storybook/main.ts:15; storybook/stories/button.stories.ts:10-12.",
+      "rationale": "If co-located stories fail to resolve or change IDs, the visual/axe identity chain (904 baselines, exception keys, ID tests) breaks. The type-only @storybook/html-vite imports of moved stories resolve via the new exact-pin devDependency (operator fork (a), PLAN-A11Y-SECURITY-1-001); W8 verifies red→green with gate:typecheck + gate:lint on the moved-story fixture (RISK-011 bounds that resolution).",
+      "probe": {
+        "status": "passed",
+        "mode": "local",
+        "base": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+        "head": "1010cd62405692cfd4e5db97916f7b49c0f34283",
+        "command": "mv storybook/stories/button.stories.ts packages/elements/src/components/atoms/button/ (imports rewritten to ../../../ocelle-*.ts) + extend the .storybook/main.ts stories glob + pnpm run build + compare dist/index.json against the P-4 baseline ID set (probe worktree detached at base)",
+        "expected": "Build exit 0; 452 stories; ID set identical to baseline; the 30 elements-ocelle-button--* IDs present; the moved story indexed from the component location; no fs.allow entry required; exit 0.",
+        "observed": "All assertions observed: build exit 0 with only the glob edit; 452 stories; ID set set-equal to baseline; 30 button IDs preserved; moved entry importPath ../packages/elements/src/components/atoms/button/button.stories.ts; no fs.allow change needed; assertion printed P-5 OK and exited 0.",
+        "exit": 0,
+        "toolchain": "node v22.22.2 (local; pinned 26.13.0 — differs, noted); pnpm 12.16.1; storybook 10.6.5 / @storybook/html-vite 10.6.5 (exact pins).",
+        "evidence": "specs/076-component-colocation-atomic-design/contracts/probe-evidence/p5-colocated-stories.md",
+        "isolation": "Same disposable worktree as P-3/P-4 (dependencies installed); all edits worktree-local and uncommitted; worktree removed; no product change on the mission branch."
+      }
+    },
+    {
+      "id": "RISK-005",
+      "risk": "low",
+      "claim": "Basenames remain unique across the staged/shipped module set (53 element files keep ocelle-<short>.ts; single-importer private helpers keep theirs; shared modules keep theirs; barrels/tests/scenarios/fixtures/stories are excluded — never staged), so the flat shipped mapping is total and injective.",
+      "source": "packages/elements/src listing at base (91 files, all distinct basenames — trivially true for a flat tree); R-07 importer counts; the staging collision check and the architecture gate duplicate-basename rule are the enforcement (IMP-006/INV-009).",
+      "rationale": "A collision would fail the staging transform and the gate loudly at build time (non-zero exit naming both files), not silently — and the W1 inventory task enumerates every basename before any move. Round-1 scoping (PLAN-ARCHITECTURE-1-004): the uniqueness rule covers the staged/shipped set; the five component-dir barrels named index.ts are intentional and outside it."
+    },
+    {
+      "id": "RISK-006",
+      "risk": "low",
+      "claim": "Extending the vitest project globs with the component-dir suffix patterns routes every co-located test to exactly today's project and environment (R-05 map), and the extended globs never match test/**/*.touch.test.ts so existing touch routing is untouched.",
+      "source": "vitest.config.ts:132-134,198-273 (path-shaped projects/excludes); the R-05 suffix table; the repo's own inventory primitive gates/bin/test-shards.ts:30-31 makes the before/after identity diff mechanical (R-09).",
+      "rationale": "Vitest project matching is pure path-glob semantics; the routing map is a same-wave config change verified by the inventory diff, whose red condition (any unclassified/re-environmented/undiscovered file) is mechanical."
+    },
+    {
+      "id": "RISK-007",
+      "risk": "low",
+      "claim": "The Vite browser bundle is unaffected by source nesting (self-contained bundle from src/browser.ts; bundling resolves the real nested tree).",
+      "source": "packages/elements/vite.browser.config.ts:16-24 (lib entry src/browser.ts, nothing external); test/build/build.test.ts:14-21 (self-contained + defines-icon assertions); P-1 fixture compiled the same entry shape without bundle involvement.",
+      "rationale": "A bundler resolves specifiers mechanically; the entry path src/browser.ts does not move, and the bundle's observable contract (self-contained, banner, Lit production) is asserted by existing tests that run unchanged. Round-1 (PLAN-FRESH-1-008): build-mechanism acceptance now matches this scope — the bundle is excluded from byte-identity and asserted against its observable contract per test/build/build.test.ts."
+    },
+    {
+      "id": "RISK-008",
+      "risk": "low",
+      "claim": "The config-copies gate's test_pathspec already matches any depth, so the story-config copies stay byte-identical and the gate unchanged when stories move into component directories.",
+      "source": "gates/bin/config-copies.ts:12 (test_pathspec ':(glob)**/*.test.ts :(glob)**/*.spec.ts :(glob)**/test/** :(glob)**/*.stories.ts' — all glob patterns are depth-agnostic).",
+      "rationale": "Read directly from the gate source; no path assumption beyond the globs themselves."
+    },
+    {
+      "id": "RISK-009",
+      "risk": "low",
+      "claim": "Updating the measuredSeconds keys for relocated files is a mechanical same-wave edit that no gate depends on (shard-weight honesty only).",
+      "source": "gates/lib/test-evidence.ts:137-154 (keys are exact [project, file] strings; estimateTestSeconds falls back to project estimates for unlisted files); the comment records that no gate fails on stale keys.",
+      "rationale": "The fallback path (project estimates) keeps sharding functional if a key is stale; the edit is inventory-driven (R-09 rows), not exploratory."
+    },
+    {
+      "id": "RISK-010",
+      "risk": "low",
+      "claim": "The repo's own test inventory primitive (gates/bin/test-shards.ts plan; identity [project, file], gates/bin/test-shards.ts:30-31) supplies the exact identity for the R-09 reconciliation; joined against the committed W1 inventory JSON by packages/elements/scripts/check-test-inventory.ts at every wave gate, the reconciliation is an executable mechanical proof.",
+      "source": "gates/bin/test-shards.ts:30-31 (identity function); gates/lib/test-evidence.ts:4-7 (TestFile shape); R-09 decision text.",
+      "rationale": "The primitive already enumerates every discovered [project, file] pair; the join against the committed inventory (full-path rows; three dual-basename touch pairs) is a mechanical set comparison, which is exactly the R-09 red/green condition. Round-1 (PLAN-TESTABILITY-1-003): the primitive alone was not sufficient — the earlier citation to gates/lib/test-evidence.ts:30-33 named the TestRun interface, not the identity, and the join check makes the proof executable. Round-2 (PLAN-FRESH-2-002): the join semantics are specified exactly — scope = the six elements projects; join key = inventory file ∪ target; undiscovered rows and extra scoped plan entries (outside a committed mission-added allowlist) exit 1; per-wave strictness via the <wave> argument — pinned by the red-first unit test packages/elements/test/node/check-test-inventory.test.ts (lost file, re-environmented file, extra plan entry, mission-added file, intermediate wave)."
+    },
+    {
+      "id": "RISK-011",
+      "risk": "low",
+      "claim": "@storybook/html-vite at exact pin 10.6.5 added as a packages/elements devDependency resolves the type-only story imports from packages/elements/src/components/... under the root typecheck and type-aware-lint projects without breaking gate:pins (exact pins, offline-frozen install, minimumReleaseAge 10080) or the lockfile policy.",
+      "source": "reviews/plan/round-1/refute.md (PLAN-A11Y-SECURITY-1-001 + fork (a) + standalone-tsc TS2307 re-run); pnpm-lock.yaml storybook importer; pnpm-workspace.yaml:1-30; packages/elements/package.json (no devDependencies at base); tsconfig include **/*.ts; eslint projectService.",
+      "rationale": "The refutation re-ran the defect with standalone tsc 6.0.3 under the repo compiler options (TS2307), proving the fix target; the mechanism is the repo's own (the version is already locked for the storybook workspace and predates the release-age window); W8 carries the red/green verification task (gate:typecheck + gate:lint red before, green after, on the moved-story fixture) plus the pins gate; fallbacks (b)/(c) are recorded in research.md R-06.3 as operator-decision alternatives, not auto-selected."
+    }
+  ]
+}

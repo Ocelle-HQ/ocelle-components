@@ -1,0 +1,4 @@
+$ pnpm run gate:plants -- --affected 70cff30301c59c15f7a05e454f86aaa705e5af02 --list
+$ node gates/bin/plants.ts -- --affected 70cff30301c59c15f7a05e454f86aaa705e5af02 --list
+note: affected: every plant, by packages/elements/architecture.json (not mapped)
+plants: affected since 70cff30301c59c15f7a05e454f86aaa705e5af02: 335 of 335 plants selected, none judged (--list)

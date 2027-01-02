@@ -1,0 +1,10 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 5,
+  "lens": "architecture",
+  "reviewer": "architect-andy",
+  "input_digest": "dee8bdecd467fd3b05d9403df18c27304ae7044b41cf7ccb94e8d4b765948d11",
+  "findings": []
+}

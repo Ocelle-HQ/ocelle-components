@@ -1,0 +1,945 @@
+
+ RUN  v5.0.5 /tmp/scaffold-repro
+
+ ❯ |elements-node| packages/elements/test/node/flatten.test.ts (40 tests | 40 failed) 106ms
+   ❯ flattenForBuild (28)
+     × stages today's flat tree unchanged: every src module is staged byte-identically and no styles file exists 8ms
+     × records the R-13 census on today's staged output: 50 combined + 2 standalone styled elements, form-input unstyled with doc-only @csspart 3ms
+     × reconstructs a combined-import element exactly from its @ocelle-styles-record and stages neither the styles file nor the barrel 12ms
+     × re-inserts the standalone css import at its anchor (dialog shape) 3ms
+     × re-inserts the anchored interactiveStyles and sheet blocks before their anchor (pill-tag shape) 1ms
+     × stages the unstyled element with its specifiers rewritten only (form-input shape: doc-only @csspart, no styles file) 9ms
+     × rewrites every post-migration specifier form to the staged sibling: both shared forms, the sibling barrel, both shared-to-component forms 1ms
+     × throws a basename collision across the staged set 1ms
+     × fails loudly on a record mismatch: an anchor absent from the element, a missing styles import, a missing record header 1ms
+     × throws an unmapped relative specifier that resolves to no staged module 1ms
+     × never stages a non-TypeScript file or a tree below a component's direct children 1ms
+     × throws on a component-tier file that is not a component module path 1ms
+     × throws on a module below src/shared 8ms
+     × throws on a file below an unknown src directory 1ms
+     × names both sources and their separator in the basename collision error 1ms
+     × returns the staged modules sorted by staged path whatever the directory order 2ms
+     × sorts staged modules by staged path when directory order is the reverse of leaf order 1ms
+     × fails loudly when the styles record is not valid JSON 1ms
+     × fails loudly on an invalid record import field 1ms
+     × fails loudly on an invalid record mode field 1ms
+     × fails loudly on an invalid record anchor field 7ms
+     × fails loudly on an invalid record fragments field 1ms
+     × fails loudly on an invalid record anchored field 1ms
+     × fails loudly when a recorded fragment identifier is absent from the element 2ms
+     × replaces every occurrence of a recorded fragment identifier (twice-identifier shape) 3ms
+     × reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix) 1ms
+     × restages into an existing staging directory, replacing its previous contents 3ms
+     × fails loudly when the restore anchor is not unique (repeated-anchor shape) 1ms
+   ❯ fixupMapSources (5)
+     × rewrites every emitted map's sources to the real source path and leaves the rest of the map byte-intact 2ms
+     × throws when a map sources entry matches no staged module 2ms
+     × defaults the staging and dist directories to the package's .staging and dist 2ms
+     × touches only the .js.map files in dist and leaves the sibling module alone 2ms
+     × throws when an emitted map has no sources array 2ms
+   ❯ main (7)
+     × stages with exit 0, fixes the maps with exit 0, and exits non-zero on a transform error or a bad argument 7ms
+     × --fixup-maps rewrites the emitted map's sources, not merely a staging pass 1ms
+     × stages into the --staging-dir path named in argv 2ms
+     × exits 2 naming the missing --staging-dir path on stderr 2ms
+     × names an unknown argument on stderr 2ms
+     × names a transform error on stderr with the flatten-for-build prefix and a trailing newline 1ms
+     × defaults the package directory to the script's own package and reports the staged count on stdout 0ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 40 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > stages today's flat tree unchanged: every src module is staged byte-identically and no styles file exists
+AssertionError: expected [] to deeply equal [ …(91) ]
+
+- Expected
++ Received
+
+- [
+-   "src/anchored-popover-placement.ts",
+-   "src/browser.ts",
+-   "src/bubble.ts",
+-   "src/button-description.ts",
+-   "src/card-context.ts",
+-   "src/control.ts",
+-   "src/define.ts",
+-   "src/focusable.ts",
+-   "src/form-control.ts",
+-   "src/icon-slot.ts",
+-   "src/icon-svg.ts",
+-   "src/icons.ts",
+-   "src/index.ts",
+-   "src/internals.ts",
+-   "src/lane-count.ts",
+-   "src/link-target.ts",
+-   "src/list-detail-measure.ts",
+-   "src/live.ts",
+-   "src/naming.ts",
+-   "src/ocelle-action-row.ts",
+-   "src/ocelle-anchored-popover.ts",
+-   "src/ocelle-app-shell.ts",
+-   "src/ocelle-brand-mark.ts",
+-   "src/ocelle-breadcrumbs.ts",
+-   "src/ocelle-button.ts",
+-   "src/ocelle-card.ts",
+-   "src/ocelle-code-block.ts",
+-   "src/ocelle-context-sidebar.ts",
+-   "src/ocelle-copy-field.ts",
+-   "src/ocelle-data-table.ts",
+-   "src/ocelle-dialog.ts",
+-   "src/ocelle-disclosure.ts",
+-   "src/ocelle-drawer.ts",
+-   "src/ocelle-empty-state.ts",
+-   "src/ocelle-event-timeline.ts",
+-   "src/ocelle-evidence-chain.ts",
+-   "src/ocelle-evidence-step.ts",
+-   "src/ocelle-fact.ts",
+-   "src/ocelle-facts.ts",
+-   "src/ocelle-form-input.ts",
+-   "src/ocelle-form-select.ts",
+-   "src/ocelle-form-textarea.ts",
+-   "src/ocelle-icon.ts",
+-   "src/ocelle-link.ts",
+-   "src/ocelle-list-detail.ts",
+-   "src/ocelle-listbox.ts",
+-   "src/ocelle-metric.ts",
+-   "src/ocelle-nav-item.ts",
+-   "src/ocelle-nav-pill.ts",
+-   "src/ocelle-notice.ts",
+-   "src/ocelle-option.ts",
+-   "src/ocelle-page-header.ts",
+-   "src/ocelle-personal-rail.ts",
+-   "src/ocelle-pill-tag.ts",
+-   "src/ocelle-progress.ts",
+-   "src/ocelle-scroller.ts",
+-   "src/ocelle-section-header.ts",
+-   "src/ocelle-segment.ts",
+-   "src/ocelle-segmented-choice.ts",
+-   "src/ocelle-skip-link.ts",
+-   "src/ocelle-status-indicator.ts",
+-   "src/ocelle-step-indicator.ts",
+-   "src/ocelle-tab-panel.ts",
+-   "src/ocelle-tab.ts",
+-   "src/ocelle-tabs.ts",
+-   "src/ocelle-timeline-event.ts",
+-   "src/ocelle-tooltip.ts",
+-   "src/ocelle-top-bar.ts",
+-   "src/ocelle-workflow-board.ts",
+-   "src/ocelle-workflow-canvas.ts",
+-   "src/ocelle-workflow-lane.ts",
+-   "src/ocelle-workflow-node.ts",
+-   "src/overflow-region.ts",
+-   "src/overlay.ts",
+-   "src/rosette.ts",
+-   "src/roving.ts",
+-   "src/selection-icon-name.ts",
+-   "src/selection.ts",
+-   "src/shell-compact-sections.ts",
+-   "src/slot-state.ts",
+-   "src/spinner.ts",
+-   "src/status.ts",
+-   "src/tiers.ts",
+-   "src/timeline-time.ts",
+-   "src/tooltip-button.ts",
+-   "src/tooltip-description.ts",
+-   "src/workflow-canvas-edit.ts",
+-   "src/workflow-canvas-graph.ts",
+-   "src/workflow-canvas-navigation.ts",
+-   "src/workflow-canvas-types.ts",
+-   "src/workflow-canvas-viewport.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:398:37
+    396|     const result = flattenForBuild({ packageDir, stagingDir: staging }…
+    397|     const names = walkTs(join(packageDir, "src"));
+    398|     expect(stagedOf(result).sort()).toEqual(names.map((name) => `src/$…
+       |                                     ^
+    399|     for (const module of result.modules) {
+    400|       expect(readFileSync(join(staging, module.staged), "utf8")).toEqu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > records the R-13 census on today's staged output: 50 combined + 2 standalone styled elements, form-input unstyled with doc-only @csspart
+AssertionError: expected [] to have a length of 53 but got +0
+
+- Expected
++ Received
+
+- 53
++ 0
+
+ ❯ packages/elements/test/node/flatten.test.ts:413:22
+    411|     const combined = styled.filter((module) => !standalone.includes(mo…
+    412|     const formInputs = elements.filter((module) => module.staged === "…
+    413|     expect(elements).toHaveLength(53);
+       |                      ^
+    414|     expect(styled).toHaveLength(52);
+    415|     expect(combined).toHaveLength(50);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > reconstructs a combined-import element exactly from its @ocelle-styles-record and stages neither the styles file nor the barrel
+AssertionError: expected [] to deeply equal [ 'src/browser.ts', …(3) ]
+
+- Expected
++ Received
+
+- [
+-   "src/browser.ts",
+-   "src/control.ts",
+-   "src/index.ts",
+-   "src/ocelle-alpha.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:427:37
+    425|     const staging = join(dir, ".staging");
+    426|     const result = flattenForBuild({ packageDir: dir, stagingDir: stag…
+    427|     expect(stagedOf(result).sort()).toEqual(["src/browser.ts", "src/co…
+       |                                     ^
+    428|     expect(stagedPathOf(result.modules, "src/ocelle-alpha.ts")).toBe("…
+    429|     expect(stagedText(staging, "src/ocelle-alpha.ts")).toEqual(ALPHA_B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > re-inserts the standalone css import at its anchor (dialog shape)
+AssertionError: expected undefined to be 'src/ocelle-dialog.ts' // Object.is equality
+
+- Expected:
+"src/ocelle-dialog.ts"
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:438:66
+    436|     const staging = join(dir, ".staging");
+    437|     const result = flattenForBuild({ packageDir: dir, stagingDir: stag…
+    438|     expect(stagedPathOf(result.modules, "src/ocelle-dialog.ts")).toBe(…
+       |                                                                  ^
+    439|     expect(stagedText(staging, "src/ocelle-dialog.ts")).toEqual(DIALOG…
+    440|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > re-inserts the anchored interactiveStyles and sheet blocks before their anchor (pill-tag shape)
+AssertionError: expected undefined to be 'src/ocelle-pill.ts' // Object.is equality
+
+- Expected:
+"src/ocelle-pill.ts"
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:446:64
+    444|     const staging = join(dir, ".staging");
+    445|     const result = flattenForBuild({ packageDir: dir, stagingDir: stag…
+    446|     expect(stagedPathOf(result.modules, "src/ocelle-pill.ts")).toBe("s…
+       |                                                                ^
+    447|     expect(stagedText(staging, "src/ocelle-pill.ts")).toEqual(PILL_BAS…
+    448|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > stages the unstyled element with its specifiers rewritten only (form-input shape: doc-only @csspart, no styles file)
+AssertionError: expected undefined to be 'src/ocelle-input.ts' // Object.is equality
+
+- Expected:
+"src/ocelle-input.ts"
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:459:65
+    457|     const staging = join(dir, ".staging");
+    458|     const result = flattenForBuild({ packageDir: dir, stagingDir: stag…
+    459|     expect(stagedPathOf(result.modules, "src/ocelle-input.ts")).toBe("…
+       |                                                                 ^
+    460|     expect(stagedText(staging, "src/ocelle-input.ts")).toEqual(INPUT_B…
+    461|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > rewrites every post-migration specifier form to the staged sibling: both shared forms, the sibling barrel, both shared-to-component forms
+AssertionError: expected [] to deeply equal [ 'src/browser.ts', …(7) ]
+
+- Expected
++ Received
+
+- [
+-   "src/browser.ts",
+-   "src/control.ts",
+-   "src/index.ts",
+-   "src/ocelle-alpha.ts",
+-   "src/ocelle-beta.ts",
+-   "src/panel.ts",
+-   "src/registration-flat.ts",
+-   "src/registration-nested.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:483:37
+    481|     const staging = join(dir, ".staging");
+    482|     const result = flattenForBuild({ packageDir: dir, stagingDir: stag…
+    483|     expect(stagedOf(result).sort()).toEqual([
+       |                                     ^
+    484|       "src/browser.ts",
+    485|       "src/control.ts",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > throws a basename collision across the staged set
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:511:91
+    509|       "components/molecules/two/ocelle-x.ts": "export const two = 2;\n…
+    510|     });
+    511|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    512|   });
+    513|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly on a record mismatch: an anchor absent from the element, a missing styles import, a missing record header
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:516:111
+    514|   it("fails loudly on a record mismatch: an anchor absent from the ele…
+    515|     const missingAnchor = fixturePackage(alphaFixture({ ...ALPHA_RECOR…
+    516|     expect(() => flattenForBuild({ packageDir: missingAnchor, stagingD…
+       |                                                                                                               ^
+    517|     const noStylesImport = fixturePackage(alphaFixture(ALPHA_RECORD, A…
+    518|     expect(() => flattenForBuild({ packageDir: noStylesImport, staging…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > throws an unmapped relative specifier that resolves to no staged module
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:530:91
+    528|       "control.ts": "export const control = 1;\n",
+    529|     });
+    530|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    531|   });
+    532|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > never stages a non-TypeScript file or a tree below a component's direct children
+AssertionError: expected [] to deeply equal [ 'src/index.ts', …(1) ]
+
+- Expected
++ Received
+
+- [
+-   "src/index.ts",
+-   "src/ocelle-alpha.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:542:37
+    540|     });
+    541|     const result = flattenForBuild({ packageDir: dir, stagingDir: join…
+    542|     expect(stagedOf(result).sort()).toEqual(["src/index.ts", "src/ocel…
+       |                                     ^
+    543|   });
+    544|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > throws on a component-tier file that is not a component module path
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:547:91
+    545|   it("throws on a component-tier file that is not a component module p…
+    546|     const dir = fixturePackage({ "components/atoms/loose.ts": "export …
+    547|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    548|   });
+    549|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > throws on a module below src/shared
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:552:91
+    550|   it("throws on a module below src/shared", () => {
+    551|     const dir = fixturePackage({ "shared/nested/panel.ts": "export con…
+    552|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    553|   });
+    554|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > throws on a file below an unknown src directory
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:557:91
+    555|   it("throws on a file below an unknown src directory", () => {
+    556|     const dir = fixturePackage({ "utils/tool.ts": "export const tool =…
+    557|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    558|   });
+    559|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > names both sources and their separator in the basename collision error
+AssertionError: expected '' to contain 'basename collision: src/ocelle-x.ts i…'
+
+- Expected
++ Received
+
+- basename collision: src/ocelle-x.ts is staged from 
+
+ ❯ packages/elements/test/node/flatten.test.ts:571:21
+    569|       message = error instanceof Error ? error.message : String(error);
+    570|     }
+    571|     expect(message).toContain("basename collision: src/ocelle-x.ts is …
+       |                     ^
+    572|     expect(message).toContain(" and ");
+    573|     expect(message).toContain("components/atoms/one/ocelle-x.ts");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > returns the staged modules sorted by staged path whatever the directory order
+AssertionError: expected [] to deeply equal [ 'src/t00.ts', 'src/t01.ts', …(14) ]
+
+- Expected
++ Received
+
+- [
+-   "src/t00.ts",
+-   "src/t01.ts",
+-   "src/t02.ts",
+-   "src/t03.ts",
+-   "src/t04.ts",
+-   "src/t05.ts",
+-   "src/t06.ts",
+-   "src/t07.ts",
+-   "src/t08.ts",
+-   "src/t09.ts",
+-   "src/t10.ts",
+-   "src/t11.ts",
+-   "src/t12.ts",
+-   "src/t13.ts",
+-   "src/t14.ts",
+-   "src/t15.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:584:30
+    582|     const dir = fixturePackage(files);
+    583|     const result = flattenForBuild({ packageDir: dir, stagingDir: join…
+    584|     expect(stagedOf(result)).toEqual(Array.from({ length: 16 }, (_, i)…
+       |                              ^
+    585|   });
+    586|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > sorts staged modules by staged path when directory order is the reverse of leaf order
+AssertionError: expected [] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+- [
+-   "src/ocelle-a.ts",
+-   "src/ocelle-z.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:597:30
+    595|     });
+    596|     const result = flattenForBuild({ packageDir: dir, stagingDir: join…
+    597|     expect(stagedOf(result)).toEqual(["src/ocelle-a.ts", "src/ocelle-z…
+       |                              ^
+    598|   });
+    599|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly when the styles record is not valid JSON
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:605:91
+    603|       "components/atoms/alpha/ocelle-alpha.styles.ts": "/**\n * @ocell…
+    604|     });
+    605|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    606|   });
+    607|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly on an invalid record import field
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:610:107
+    608|   it("fails loudly on an invalid record import field", () => {
+    609|     const emptyImport = fixturePackage(minimalFixture({ ...MINIMAL_REC…
+    610|     expect(() => flattenForBuild({ packageDir: emptyImport, stagingDir…
+       |                                                                                                           ^
+    611|       /import must be a non-empty string/,
+    612|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly on an invalid record mode field
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:621:101
+    619|   it("fails loudly on an invalid record mode field", () => {
+    620|     const swapMode = fixturePackage(minimalFixture({ ...MINIMAL_RECORD…
+    621|     expect(() => flattenForBuild({ packageDir: swapMode, stagingDir: j…
+       |                                                                                                     ^
+    622|       /mode must be 'replace' or 'insert'/,
+    623|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly on an invalid record anchor field
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:632:111
+    630|   it("fails loudly on an invalid record anchor field", () => {
+    631|     const numericAnchor = fixturePackage(minimalFixture({ ...MINIMAL_R…
+    632|     expect(() => flattenForBuild({ packageDir: numericAnchor, stagingD…
+       |                                                                                                               ^
+    633|       /anchor must be a string/,
+    634|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly on an invalid record fragments field
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:639:113
+    637|   it("fails loudly on an invalid record fragments field", () => {
+    638|     const arrayFragments = fixturePackage(minimalFixture({ ...MINIMAL_…
+    639|     expect(() => flattenForBuild({ packageDir: arrayFragments, staging…
+       |                                                                                                                 ^
+    640|       /fragments must be an object/,
+    641|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly on an invalid record anchored field
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:662:113
+    660|   it("fails loudly on an invalid record anchored field", () => {
+    661|     const objectAnchored = fixturePackage(minimalFixture({ ...MINIMAL_…
+    662|     expect(() => flattenForBuild({ packageDir: objectAnchored, staging…
+       |                                                                                                                 ^
+    663|       /anchored must be an array/,
+    664|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly when a recorded fragment identifier is absent from the element
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:685:91
+    683|   it("fails loudly when a recorded fragment identifier is absent from …
+    684|     const dir = fixturePackage(alphaFixture({ ...ALPHA_RECORD, fragmen…
+    685|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    686|       /fragment identifier absentIdent not found/,
+    687|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > replaces every occurrence of a recorded fragment identifier (twice-identifier shape)
+AssertionError: expected 'unexpected error: Error: ENOENT: no s…' to deeply equal '// Twice element (W2 fixture).\nimpor…'
+
+- Expected
++ Received
+
+- // Twice element (W2 fixture).
+- import { LitElement, css, html } from "lit";
+- export class OcelleTwice extends LitElement {
+-   static override styles = [TWICE, TWICE];
+- }
+-
++ unexpected error: Error: ENOENT: no such file or directory, open '/tmp/ocelle-flatten-dRRcM3/.staging/src/ocelle-twice.ts'
+
+ ❯ packages/elements/test/node/flatten.test.ts:700:20
+    698|       staged = `unexpected error: ${String(error)}`;
+    699|     }
+    700|     expect(staged).toEqual(TWICE_BASELINE);
+       |                    ^
+    701|   });
+    702|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > reconstructs a module whose leaf carries a second .ts (end-anchored styles-sibling suffix)
+AssertionError: expected [] to deeply equal [ 'src/x.ts.ts' ]
+
+- Expected
++ Received
+
+- [
+-   "src/x.ts.ts",
+- ]
++ []
+
+ ❯ packages/elements/test/node/flatten.test.ts:707:37
+    705|     const staging = join(dir, ".staging");
+    706|     const result = flattenForBuild({ packageDir: dir, stagingDir: stag…
+    707|     expect(stagedOf(result).sort()).toEqual(["src/x.ts.ts"]);
+       |                                     ^
+    708|     expect(stagedText(staging, "src/x.ts.ts")).toEqual(TWIX_BASELINE);
+    709|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > restages into an existing staging directory, replacing its previous contents
+AssertionError: expected [ 'src/stray.ts' ] to deeply equal [ 'src/browser.ts', …(3) ]
+
+- Expected
++ Received
+
+  [
+-   "src/browser.ts",
+-   "src/control.ts",
+-   "src/index.ts",
+-   "src/ocelle-alpha.ts",
++   "src/stray.ts",
+  ]
+
+ ❯ packages/elements/test/node/flatten.test.ts:718:29
+    716|     writeFileSync(join(staging, "src/stray.ts"), "export const stray =…
+    717|     flattenForBuild({ packageDir: dir, stagingDir: staging });
+    718|     expect(walkTs(staging)).toEqual(["src/browser.ts", "src/control.ts…
+       |                             ^
+    719|   });
+    720|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > flattenForBuild > fails loudly when the restore anchor is not unique (repeated-anchor shape)
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:726:91
+    724|       "components/atoms/duo/ocelle-duo.styles.ts": recordHeader(DUO_RE…
+    725|     });
+    726|     expect(() => flattenForBuild({ packageDir: dir, stagingDir: join(d…
+       |                                                                                           ^
+    727|   });
+    728| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > fixupMapSources > rewrites every emitted map's sources to the real source path and leaves the rest of the map byte-intact
+AssertionError: expected '{"version":3,"file":"ocelle-alpha.js.…' to deeply equal '{"version":3,"file":"ocelle-alpha.js.…'
+
+Expected: "{"version":3,"file":"ocelle-alpha.js.map","sourceRoot":"","sources":["../src/components/atoms/alpha/ocelle-alpha.ts"],"names":[],"mappings":"AAAA"}"
+Received: "{"version":3,"file":"ocelle-alpha.js.map","sourceRoot":"","sources":["../.staging/src/ocelle-alpha.ts"],"names":[],"mappings":"AAAA"}"
+
+ ❯ packages/elements/test/node/flatten.test.ts:741:43
+    739|     writeFileSync(mapPath, JSON.stringify(map));
+    740|     fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: d…
+    741|     expect(readFileSync(mapPath, "utf8")).toEqual(JSON.stringify({ ...…
+       |                                           ^
+    742|   });
+    743|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > fixupMapSources > throws when a map sources entry matches no staged module
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:756:8
+    754|     expect(() => {
+    755|       fixupMapSources({ packageDir: dir, stagingDir: staging, distDir:…
+    756|     }).toThrow(/no staged module/);
+       |        ^
+    757|   });
+    758|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > fixupMapSources > defaults the staging and dist directories to the package's .staging and dist
+AssertionError: expected '{"version":3,"file":"ocelle-alpha.js.…' to deeply equal '{"version":3,"file":"ocelle-alpha.js.…'
+
+Expected: "{"version":3,"file":"ocelle-alpha.js.map","sourceRoot":"","sources":["../src/components/atoms/alpha/ocelle-alpha.ts"],"names":[],"mappings":"AAAA"}"
+Received: "{"version":3,"file":"ocelle-alpha.js.map","sourceRoot":"","sources":["../.staging/src/ocelle-alpha.ts"],"names":[],"mappings":"AAAA"}"
+
+ ❯ packages/elements/test/node/flatten.test.ts:767:69
+    765|     writeFileSync(join(dist, "ocelle-alpha.js.map"), JSON.stringify(ma…
+    766|     fixupMapSources({ packageDir: dir });
+    767|     expect(readFileSync(join(dist, "ocelle-alpha.js.map"), "utf8")).to…
+       |                                                                     ^
+    768|       JSON.stringify({ ...map, sources: ["../src/components/atoms/alph…
+    769|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > fixupMapSources > touches only the .js.map files in dist and leaves the sibling module alone
+AssertionError: expected '{"version":3,"file":"ocelle-alpha.js.…' to deeply equal '{"version":3,"file":"ocelle-alpha.js.…'
+
+Expected: "{"version":3,"file":"ocelle-alpha.js.map","sourceRoot":"","sources":["../src/components/atoms/alpha/ocelle-alpha.ts"],"names":[],"mappings":"AAAA"}"
+Received: "{"version":3,"file":"ocelle-alpha.js.map","sourceRoot":"","sources":["../.staging/src/ocelle-alpha.ts"],"names":[],"mappings":"AAAA"}"
+
+ ❯ packages/elements/test/node/flatten.test.ts:782:69
+    780|     writeFileSync(join(dist, "ocelle-alpha.js"), "export const alpha =…
+    781|     fixupMapSources({ packageDir: dir, stagingDir: staging, distDir: d…
+    782|     expect(readFileSync(join(dist, "ocelle-alpha.js.map"), "utf8")).to…
+       |                                                                     ^
+    783|       JSON.stringify({ ...map, sources: ["../src/components/atoms/alph…
+    784|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > fixupMapSources > throws when an emitted map has no sources array
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ packages/elements/test/node/flatten.test.ts:800:8
+    798|     expect(() => {
+    799|       fixupMapSources({ packageDir: dir, stagingDir: staging, distDir:…
+    800|     }).toThrow(/not a source map with sources/);
+       |        ^
+    801|   });
+    802| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > stages with exit 0, fixes the maps with exit 0, and exits non-zero on a transform error or a bad argument
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ packages/elements/test/node/flatten.test.ts:814:64
+    812|       JSON.stringify({ version: 3, file: "ocelle-alpha.js.map", source…
+    813|     );
+    814|     expect(main([], { packageDir: dir, stagingDir: staging })).toBe(0);
+       |                                                                ^
+    815|     expect(existsSync(join(staging, "src/ocelle-alpha.ts"))).toBe(true…
+    816|     expect(main(["--fixup-maps"], { packageDir: dir, stagingDir: stagi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > --fixup-maps rewrites the emitted map's sources, not merely a staging pass
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ packages/elements/test/node/flatten.test.ts:833:93
+    831|     const map = { version: 3, file: "ocelle-alpha.js.map", sourceRoot:…
+    832|     writeFileSync(join(dist, "ocelle-alpha.js.map"), JSON.stringify(ma…
+    833|     expect(main(["--fixup-maps"], { packageDir: dir, stagingDir: stagi…
+       |                                                                                             ^
+    834|     expect(readFileSync(join(dist, "ocelle-alpha.js.map"), "utf8")).to…
+    835|       JSON.stringify({ ...map, sources: ["../src/components/atoms/alph…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > stages into the --staging-dir path named in argv
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ packages/elements/test/node/flatten.test.ts:842:67
+    840|     const dir = fixturePackage(alphaFixture(ALPHA_RECORD));
+    841|     const staging = join(dir, "elsewhere");
+    842|     expect(main(["--staging-dir", staging], { packageDir: dir })).toBe…
+       |                                                                   ^
+    843|     expect(existsSync(join(staging, "src/ocelle-alpha.ts"))).toBe(true…
+    844|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > exits 2 naming the missing --staging-dir path on stderr
+AssertionError: expected '' to contain '--staging-dir requires a path'
+
+- Expected
++ Received
+
+- --staging-dir requires a path
+
+ ❯ packages/elements/test/node/flatten.test.ts:856:29
+    854|     stderr.mockRestore();
+    855|     expect(code).toBe(2);
+    856|     expect(writes.join("")).toContain("--staging-dir requires a path");
+       |                             ^
+    857|   });
+    858|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > names an unknown argument on stderr
+AssertionError: expected '' to contain 'unknown argument --bogus'
+
+- Expected
++ Received
+
+- unknown argument --bogus
+
+ ❯ packages/elements/test/node/flatten.test.ts:869:29
+    867|     stderr.mockRestore();
+    868|     expect(code).toBe(2);
+    869|     expect(writes.join("")).toContain("unknown argument --bogus");
+       |                             ^
+    870|   });
+    871|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > names a transform error on stderr with the flatten-for-build prefix and a trailing newline
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ packages/elements/test/node/flatten.test.ts:884:18
+    882|     const code = main([], { packageDir: clash, stagingDir: join(clash,…
+    883|     stderr.mockRestore();
+    884|     expect(code).toBe(1);
+       |                  ^
+    885|     const output = writes.join("");
+    886|     expect(output.startsWith("flatten-for-build: ")).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39/40]⎯
+
+ FAIL  |elements-node| packages/elements/test/node/flatten.test.ts > main > defaults the package directory to the script's own package and reports the staged count on stdout
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ packages/elements/test/node/flatten.test.ts:900:18
+    898|     const code = main(["--staging-dir", staging]);
+    899|     stdout.mockRestore();
+    900|     expect(code).toBe(0);
+       |                  ^
+    901|     expect(writes.join("")).toMatch(/staged \d+ modules/);
+    902|     expect(existsSync(join(staging, "src/index.ts"))).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[40/40]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  40 failed (40)
+   Start at  09:14:08
+   Duration  505ms (transform 51%, tests 44%, import 4%, worker 1%)
+

@@ -9,6 +9,8 @@ packages/*/dist/
 packages/elements/LICENSE
 packages/elements/NOTICE
 packages/elements/THIRD_PARTY_NOTICES
+# The W2 staging tree the elements build compiles from (076 contracts/build-mechanism.md; never committed)
+packages/elements/.staging/
 storybook/dist/
 storybook/.generated/
 .stryker-tmp/

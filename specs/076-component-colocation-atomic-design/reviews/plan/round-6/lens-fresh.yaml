@@ -1,0 +1,9 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 6,
+  "lens": "fresh",
+  "input_digest": "260cfbc608989907e2f249b3e17f02d86417a79771bd5dd579e072ac9c82ba2a",
+  "findings": []
+}

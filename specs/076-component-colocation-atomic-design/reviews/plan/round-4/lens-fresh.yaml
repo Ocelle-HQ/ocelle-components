@@ -1,0 +1,66 @@
+{
+  "schema": "review-findings/v1",
+  "complete": true,
+  "phase": "plan",
+  "round": 4,
+  "lens": "fresh",
+  "input_digest": "816d3a7947dacc9d9d68469ca95097230ba3947209206355c1d9f7cab3b3aa80",
+  "findings": [
+    {
+      "id": "PLAN-FRESH-4-001",
+      "severity": 3,
+      "title": "plan.md's gate-registration enumeration is stale: 'four places plus the count pin' (five) where the round-3 fix established six",
+      "evidence": [
+        {"artifact": "plan.md:63-70 (Constraints) — 'new gate must be registered in four places (gates.json, ci.yml job, `fr020` list in `gates/lib/registry.ts`, `specs/001-repository-foundation/contracts/ci-checks.md`) **plus the `gates/test/integration/plants-robustness.test.ts:186` count pin** (PLAN-FRESH-1-007)'"},
+        {"artifact": "research.md R-10:637 — 'Registration = six places … plus two more: the `gates/test/integration/plants-robustness.test.ts:186` count pin … and the root `package.json` `gate:architecture` script'; contracts/architecture-gate.md:60 — '## Registration (six places) — deferred to W8'; research.md R-08 W8:554 and design-assurance.json INV-006/transitive carry the same six-place list"},
+        {"code": "git show 295adda63 (round-3 fixes) changed no registration text in plan.md, while R-10/architecture-gate.md/INV-006/R-08 W8 all carry the six-place list; quickstart.md:32,43 run `pnpm run gate:architecture` at the wave gates, which requires the sixth place (the root package.json script) to exist"}
+      ],
+      "claim": "The round-3 remedy for PLAN-FRESH-3-006 added the root package.json `gate:architecture` script as a sixth registration place and recorded it in R-10, architecture-gate.md §Registration, design-assurance INV-006/transitive and R-08 W8 — but plan.md's Constraints paragraph still enumerates five places. plan.md is the top-level artifact an implementer reads first; following its enumeration alone omits the script, and `pnpm run gate:architecture` (quickstart §2/§3, run at every wave gate from W8) then fails. Residual compounding drift: a round-3 fix that did not propagate to every place it governs.",
+      "remedies": [
+        "Update plan.md's Constraints to the six-place enumeration (gates.json entry, ci.yml job, fr020 list, ci-checks.md row, plants-robustness count pin, root package.json `gate:architecture` script), or replace the enumeration with a pointer to contracts/architecture-gate.md §Registration."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-4-002",
+      "severity": 2,
+      "title": "The amendment draft proposes the principle under a name FR-025, US6 and issue #174 do not use; the rename is recorded nowhere",
+      "evidence": [
+        {"artifact": "spec.md:174 (FR-025) — 'The constitutional principle \"Component Co-location, Encapsulation and Atomic Design Boundaries\" MUST be proposed through the prescribed amendment process'; spec.md:112 (US6 scenario 1) names the same principle"},
+        {"artifact": "issue #174 Governance section — 'Propose a new constitutional principle, **Component Co-location, Encapsulation and Atomic Design Boundaries**, through the prescribed constitution amendment process'; constitution-amendment.md:1,25 — the proposed principle is titled 'IX. Components Live in Declared Atomic-Design Boundaries'"},
+        {"code": "grep -c 'Co-location, Encapsulation' constitution-amendment.md → 0: the requirement's name appears nowhere in the amendment draft; grep of reviews/plan/round-{1,2,3} finds the name only in round-1 lens-correctness evidence for the scope fork — no round recorded the title difference"}
+      ],
+      "claim": "FR-025 is a MUST keyed to the principle by name, and issue #174 bolds the same name; the design's amendment artifact — the record SC-007 requires at the approved design gate — proposes a differently titled principle without recording the rename or its rationale. The operator would ratify a governance record whose name diverges from the requirement, and nothing in the design flags the divergence. The principle's scope covers the same three concepts, so this is an identity/record mismatch, not a scope gap.",
+      "remedies": [
+        "Title the proposed principle as FR-025/issue #174 name it ('Component Co-location, Encapsulation and Atomic Design Boundaries'), or record the rename as an explicit design decision for the operator to ratify at the design gate — the pattern PLAN-ARCHITECTURE-1-005 used for the directory-naming interpretation."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-4-003",
+      "severity": 2,
+      "title": "The P-1 receipt's original-run Limitations still carries the pre-split 'P-2 … (wave W2)' stop-condition attribution",
+      "evidence": [
+        {"artifact": "contracts/probe-evidence/p1-staging-flatten.md:48-50 (original run Limitations) — 'full-tree `dist/` byte-identity on the migrated tree remains the P-2 implementation-phase stop condition (wave W2) and is deliberately not recorded as a design-time probe'"},
+        {"artifact": "same receipt :199 (round-2 Limitations) — 'full-tree `dist/` byte-identity remains the P-2a/P-2b implementation-phase stop conditions (PLAN-FRESH-2-004)'; quickstart.md:77-80 — 'P-2a red … → W2 not merged' / 'P-2b red … → waves W4+ blocked'; research.md:198-205 (P-2a/P-2b split)"},
+        {"code": "PLAN-FRESH-2-004 split P-2 into P-2a (W2, unmigrated tree) and P-2b (pre-W4, migrated tree) precisely because the old single-probe mapping tied the migrated-tree check to W2; the original run's present-tense 'remains' claim contradicts the split recorded in the same receipt's later sections and in every corrected artifact"}
+      ],
+      "claim": "The Limitations field is where an operator looks to know what a probe does not prove and which stop condition it feeds. The original run's sentence misidentifies both the probe id and the wave of the highest-risk stop condition (migrated-tree byte-identity), contradicting the corrected mapping the design carries everywhere else. The round-2/3 remediations amended the receipt's later sections but never the original section, leaving a stale live claim inside the evidence chain.",
+      "remedies": [
+        "Correct or annotate the original run's Limitations to the split mapping (P-2a: W2 unmigrated; P-2b: pre-W4 migrated), keeping the historical record intact — the receipt's other sections were amended the same way when probes were re-run."
+      ]
+    },
+    {
+      "id": "PLAN-FRESH-4-004",
+      "severity": 2,
+      "title": "quickstart §5's story-ID evidence check reads the pre-migration storybook build; nothing in §2–§4 rebuilds it locally",
+      "evidence": [
+        {"artifact": "quickstart.md:20 (§1) — 'pnpm run gate:storybook-build # story index: 452 stories'; quickstart.md:70 (§5) — 'node -e …require(\"./storybook/dist/index.json\")… # 452'; §3's wave-gate command list (quickstart.md:40-52) omits any storybook rebuild; §4 (quickstart.md:55-60) names the PR's CI run as the authority"},
+        {"artifact": ".gitignore:12 — 'storybook/dist/': the artifact §5 reads is gitignored and produced only by local builds"},
+        {"code": "gates/bin/storybook-build.ts hands the workspace's own build script ('storybook build … -o dist') to the gate, so after §1 storybook/dist/index.json holds the baseline (pre-migration) build; between §1 and §5 no local command rebuilds Storybook, so §5's count check reports the baseline build regardless of migration state and cannot fail for a migration-caused reason — the vacuous-check class of PLAN-TESTABILITY-1-007"}
+      ],
+      "claim": "§5 is the W9 compatibility-statement evidence collection, and story IDs are one of its four surfaces. As written the check reads a stale gitignored artifact, so it is vacuous with respect to the migration: the one local check that could confirm the 45 moved stories still index cannot detect a regression (e.g. a missed glob extension in W8). The authoritative post-migration story-ID evidence is §4's CI storybook-build run, which the runbook never connects to this command.",
+      "remedies": [
+        "Rebuild Storybook before §5's count (run `pnpm run gate:storybook-build` in §5), or state that the story-ID evidence is §4's CI storybook-build run and relabel the local one-liner as a baseline cross-check only."
+      ]
+    }
+  ]
+}

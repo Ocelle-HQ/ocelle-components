@@ -73,7 +73,7 @@
     "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && vite build -c vite.browser.config.ts && cp ../../LICENSE ../../NOTICE ../../THIRD_PARTY_NOTICES .",
+    "build": "node scripts/flatten-for-build.ts && tsc -p tsconfig.build.json && node scripts/flatten-for-build.ts --fixup-maps && rm -rf .staging && vite build -c vite.browser.config.ts && cp ../../LICENSE ../../NOTICE ../../THIRD_PARTY_NOTICES .",
     "manifest": "node scripts/manifest.ts"
   },
   "dependencies": {
