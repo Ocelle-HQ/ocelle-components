@@ -27,3 +27,8 @@ For research v5, capture the complete executed command/request for every source 
 search, including exact filters, pagination, projection and pin; no ellipses, guessed commands or
 different replay paths masquerading as the original capture. If retrieval fails record the actual
 bounded attempt and limits, not invented evidence. Keep credentials out of captured text.
+
+For v6 execute only approved retrieval controls in your designated stream, with exact command,
+scope, captured diagnostic and exit. Matching expected failure is negative-control, not an
+observed content search. Unexpected result is unavailable and cannot prove absence. Use only
+authorized independent content reads for claims about content; never invent credentials or results.

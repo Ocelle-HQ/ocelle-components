@@ -1,4 +1,4 @@
-# Ocelle research missions (v5)
+# Ocelle research missions (v6)
  
 A standalone discovery lifecycle, not the software plan's `research.md`. A research issue or
 operator question is an input, not implementation authorization. Research publication, ADR
@@ -59,9 +59,9 @@ question, baseline and branch; do not rewrite it.
 
 ### Version and compatibility
 
-New init writes mission/v5. The contracts retain the base record schemas; v5 inherits V2–V4
-and adds the safeguards explicitly marked V5. Status/input reports version.
-V1, V2, V3 and V4 dossiers retain their original validation, gates, digests and meaning, including when
+New init writes mission/v6. The contracts retain the base record schemas; v6 inherits V2–V5
+and adds the safeguards explicitly marked V6. Status/input reports version.
+V1, V2, V3, V4 and V5 dossiers retain their original validation, gates, digests and meaning, including when
 audited with this controller. Never change a manifest version or migrate a running/finished
 mission. V2+ dossier history is append-only; even a reverted modification to a prior artifact is
 rejected. The operator must pin the full authorized question, investigation scope, constraints and
@@ -597,3 +597,145 @@ require-complete; interactive operator must explicitly authorize another batch a
 Only a clean final receipt with no unresolved IDs reaches complete. Use status.handoff_file
 and status.handoff_review to identify the final draft, not necessarily handoff.md. Defer/decline
 still completes without a handoff. A completed handoff remains a draft for separate approval.
+
+## V6: expected negative retrieval controls and narrow reconciliation
+
+V6 applies only to new mission/v6 manifests. Historical v1–v5 research ledgers, candidate
+digests, freshness blocks and decisions keep their original interpretation. Pin this workflow
+before initialization, never upgrade a running mission.
+
+### Distinguish observed failure behaviour from unavailable content
+
+A negative retrieval control is a read-only observation of the failure mode of an explicitly
+planned retrieval (for example anonymous access to a known private immutable resource).
+It is not a successful content search, proof of resource nonexistence, or a substitute for
+authorized retrieval. No exit code is generally whitelisted.
+
+Before collecting evidence, Maya adds methodology.retrievalControls (empty array for ordinary
+research without planned negative retrievals). Each row:
+`{id:"CTRL-001",stream:"gather-a"|"gather-b",question:"Q-001",scopeItems:["SCOPE-001"],
+command,scope,expectedExitCode:22,expectedDiagnostic,reason}`.
+The exact command/request and exact capture scope are approved. Set a specific distinguishing
+non-success exit (2–255) and a literal diagnostic that discriminates the intended failure from
+unrelated errors. Do not approve generic "error"/404-only markers or guessed failure modes.
+Plan each independent reproduction separately. Timmy's pre-approval coverage includes
+retrieval-controls and each CTRL ID; he must challenge the target, actual failure discrimination,
+independent content proof, read-only authorization, and complete scope. The operator reviews
+retrieval_controls before approving the method.
+
+Each planned control has exactly one attempt in its specified stream, with the original
+search fields, controlId, exact question/scope items, command, scope, actual exit code,
+captured output including the diagnostic, raw SHA-256, observation timestamp and limits.
+When the exact expected exit and diagnostic are observed use status:"negative-control";
+if either differs, record status:"unavailable" with actual output and an explicit limit.
+Never mark it observed as if the content had been retrieved. Unplanned failures remain
+unavailable. The controller excludes negative-control from ordinary observed search and
+absence support. Definitive claims citing a control must also cite an ordinary observed
+scoped search and relevant source evidence. Reviewers independently audit conclusions
+against the actual captures and approved CTRL IDs; the report's generated inventory includes
+control plans mapped to actual attempts.
+
+At freshness Vera repeats the exact approved command/scope with the same controlId,
+captures the actual output and exit, and assesses drift. Unchanged requires the same exit,
+specific diagnostic and byte-identical captured output. Non-material requires the same
+approved exit and diagnostic, with a specific comparison explaining why changed bytes are
+irrelevant; material/unknown drift blocks. If a control unexpectedly succeeds, times out,
+or gives a different diagnostic, do not mark it unchanged/non-material. A previously
+unavailable ordinary search remains blocked, even if a different access route appears
+equivalent; it needs separate evidence reconciliation or targeted new research. Source
+content freshness, ordinary search success/no-match rules, operator approval and expiry
+remain in force. No blanket exception for HTTP 404, curl exit 22, or private repositories.
+
+### Separate, narrow reconciliation of blocked immutable dossiers
+
+This is a distinct operator-initialized evidence reconciliation ledger, not a bypass of
+require-ready, a new full research mission, or an upgrade to a historical worktree. It can
+reuse existing independently reviewed corroborating research, including a historical
+freshness block caused solely by deliberate reproduction of the same anonymous failure.
+It records whether the original recommended evidence may be accepted within stated limits;
+it never writes an original decision.json, marks the original gate complete, ratifies a
+design, authorizes validation, or begins delivery.
+
+Eligibility is intentionally narrow. Both dossiers must be available as immutable commit
+objects in the authorized owning Git repository, have independently converged review
+receipts and verified full candidate digests, and have unexpired freshness windows.
+The original must be freshness-blocked with an adopt/pilot recommendation that its own
+policy admits, and the corroborating dossier must have an admissible actionable
+recommendation. Only unknown freshness entries for repeatedly unavailable searches
+of distinct immutable full-file GitHub raw URLs are eligible. Material drift, missing
+source evidence, unexplained failures, scope or candidate mismatch, unresolved independent
+reviews, changed recommendations and expired windows do not qualify. Corroboration
+cannot hide a separate unknown entry. Both independent corroborating streams must have
+captured the same full file at the exact same repository, revision and path. The controller
+reads the actual local Git blob, verifies byte equality of the source captures, derives
+every affected original claim, and requires independently observed scoped search/source
+support for it. It also checks that the corroborating dossier reproduced the original
+command, exit and output. This does not prove semantic sufficiency; Vera must inspect
+the actual claims and policy, including all limitations. If the narrow preconditions are
+not met, stop and propose a targeted research mission rather than relaxing the gate.
+
+Operator creates a new dedicated research/<reconciliation-slug> worktree from a reviewed
+baseline with the v6 workflow already installed. Obtain both full pinned commit SHAs and
+candidate digests from the original reports/status; make those commit objects available
+through authorized Git access without checking out or updating either previous branch.
+
+```bash
+node tooling/speckit/bin/research.mjs reconcile-init \
+  <original-slug> <original-commit-sha> <original-candidate-digest> \
+  <corroborating-slug> <corroborating-commit-sha> <corroborating-candidate-digest> \
+  "Verify equivalence and whether the existing recommendation remains supported; no delivery."
+# Native: specify workflow run ocelle-reconcile
+# Or /ocelle-research in this initialized reconciliation worktree:
+node tooling/speckit/bin/research.mjs reconcile-status
+node tooling/speckit/bin/research.mjs reconcile-input
+```
+
+The operator init commits only reconciliation.json in the new ledger, with exact pins,
+question and initializedAt. The controller reads the original and corroborating ledgers
+via immutable Git objects (no checkout), validates the historical contracts and computes
+actual candidate digests. It binds the immutable manifest, proof rows, explicit review
+inventory, and exact failed-channel rechecks into the verifier's input. No expensive
+suite/prototype/probe is needed; re-observe only the listed read-only negative retrievals.
+
+Delegate to a fresh independent Vera session for role reconcile-verify. Use
+`reconcile-input` rather than ordinary role input. Write only reconciliation-review.json
+with one signed-off commit on the supplied prior head, then run
+`research.mjs reconcile-check <prior-head>`. Receipt schema
+ocelle-research-reconciliation-review/v1, role:"reconcile-verify",
+reviewer:"verifier-vera", complete:true, input_digest from input, checkedAt ISO UTC,
+coverage:[{id,checked}] exactly inventory from input, proofs: copy each complete derived
+proof row (including resource/hash, originalSources, corroboratingSources, reproductions,
+support, equivalentClaims and reproductionClaims) and add a specific diagnostic common
+to the observed failure outputs, noUniqueEvidence:boolean, reason and limitations.
+Independently verify all affected claims and cells (including indirect dependencies),
+whether no unique content evidence is lost, the previous admission policy and unchanged
+recommendation. Do not merely copy the controller-derived row and rubber-stamp it.
+Rechecks:[{id,exitCode,capture:{observedAt,raw,sha256,command,scope,redactions}}]
+exactly the rechecks inventory, newly observed after initialization; record actual
+command, scope, exit and bytes. For this narrow route require exact byte-identical
+failure output per channel, not only similar diagnostic prose. Also record
+recommendationUnchanged:boolean, decisionReason, and findings:[{id:"RECON-001",
+severity:"blocking"|"note",target:inventory ID,finding,evidence,remedy}].
+Any unique evidence, unsupported claim, further drift, inconsistency or change to the
+recommendation must block acceptance. If checks cannot be performed, stop without
+creating a misleading receipt. A blocking receipt is retained; operator may reject
+or start a separate narrow mission, never rewrite the review.
+
+```bash
+node tooling/speckit/bin/research.mjs reconcile-require-reviewed
+# Operator personally runs the following only after seeing the exact reviewed digest,
+# all rows, findings, original and corroborating pins, recommendation and expiry:
+node tooling/speckit/bin/research.mjs reconcile-decide <reviewed_digest> accept
+# or reject (the native gate uses decline for recording rejection, reject to abort)
+node tooling/speckit/bin/research.mjs reconcile-require-complete
+```
+
+The controller writes reconciliation-decision.json, with human:operator, exact reviewed
+digest, both original pins, original_gate:"freshness-blocked", original recommended
+choice and selected option, choice:"accept"|"reject", decidedAt and authorizes_delivery:false.
+This is the formal reconciliation receipt, not a normal research decision. A positive
+receipt is valid only for the exact reviewed evidence; the independent review and
+operator decision must be inside BOTH originally approved freshness windows (the
+earlier expiry governs). Revalidate changing facts before a subsequent validation
+mission. The independent reviewer and human decision are local workflow attestations,
+not cryptographic proof of identity. Historical dossier branches stay untouched.

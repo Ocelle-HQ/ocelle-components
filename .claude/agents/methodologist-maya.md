@@ -29,3 +29,8 @@ For research v5, disposition every included scope item in validationScope; enume
 future empirical/conformance fault scenario separately in validationScenarios, with a stable ID,
 question and included scope links. Do not silently combine distinct failure interleavings. Explain
 not-applicable scope; Timmy must challenge completeness against the immutable request.
+
+For v6 list retrievalControls (possibly empty) before methodology approval, with exact scoped
+commands, stream, stable IDs, question/scope links, specific expected non-success exit and
+diagnostic, and rationale. Never pre-plan generic error-code waivers or count failed reads as
+content observations; independently observed content is required.

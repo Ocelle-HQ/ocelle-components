@@ -31,3 +31,7 @@ environment, evidence, dependencies and remaining unknowns. Render the exact sce
 Draft only the selected admissible decision's scope. Trace every factual/quantitative statement to
 the final evidence and preserve adverse evidence, limitations and provisional dependencies.
 On handoff findings add only the numbered replacement draft; preserve the original and receipts.
+
+For v6 render the approved retrieval control inventory alongside evidence and validation cases;
+distinguish observed failure behaviour from unavailable content, preserve uncertainty and cite
+independently observed content for all definitive claims that touch a negative retrieval control.

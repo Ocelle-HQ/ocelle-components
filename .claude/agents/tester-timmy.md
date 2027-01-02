@@ -85,3 +85,8 @@ or explicit uncovered reason, scoped claims, observable pass/fail and discrimina
 negative controls. A violating implementation must fail; no generic nominal negative control or
 silent scenario collapse. Check exact capture commands, not only search commands. Do not execute
 future validation without separate authorization.
+
+For v6 independently challenge every approved CTRL ID and retrieval-controls topic. The expected
+diagnostic must discriminate the intended failure from timeout, wrong target, permission changes
+or unrelated failure. Check that controls cannot substitute for successful content observations
+or absence proof; require actual ordinary scoped content retrieval and record changed outcomes.

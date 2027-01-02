@@ -40,3 +40,7 @@ For research v5, challenge recorded source capture command/response consistency 
 reproducibility; verify projections, exact pins, counts, pagination and absence proof. Challenge
 scenario case exclusions and counterexamples independently. Do not let a complete-looking matrix
 hide unexamined failure cases.
+
+For v6 independently challenge retrieval controls: command, stream, scope, expected diagnostic
+and actual bytes/exit must agree with the approved method. Refute any attempt to infer content
+absence or authenticity from an inaccessible channel. Changed outcomes are not benign by default.

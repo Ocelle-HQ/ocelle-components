@@ -53,3 +53,7 @@ For research v5, independently compare the validation scenario/case inventory to
 scope and option boundaries: distinguish partial/terminal results, replay/conflict, failure and
 recovery interleavings when relevant. Flag missing cases, misleading dependency classification and
 non-observable obligations, not mere formatting. Check exact source retrieval provenance.
+
+For v6 review the access-channel and evidence boundary independently. Negative retrieval controls
+prove only the observed failure mode; they cannot establish resource contents or erase unknown
+drift. Independently inspect supported content, policy, and affected criteria.

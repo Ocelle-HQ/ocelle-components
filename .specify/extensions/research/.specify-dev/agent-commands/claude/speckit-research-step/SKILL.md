@@ -14,9 +14,9 @@ $ARGUMENTS
 ```
 
 Exactly one role, from scope, methodology, methodology-challenge, gather-a, gather-b, probe, synthesize, fresh, architecture,
-testing, verify, freshness, handoff, handoff-verify. Refuse any other input. Read tooling/speckit/research-protocol.md;
+testing, verify, freshness, handoff, handoff-verify, reconcile-verify. Refuse any other input. Read tooling/speckit/research-protocol.md;
 use its role-to-profile table and read that profile. Act as that role in this fresh session.
-Run `node tooling/speckit/bin/research.mjs input <role>` (the literal role). If it fails, stop.
+Run `node tooling/speckit/bin/research.mjs input <role>` (the literal role), except reconcile-verify uses `research.mjs reconcile-input`. If it fails, stop.
 Read the named artifacts and pinned baseline, perform the role with the specified independence
 and evidence constraints. Never read a sibling stream or review before the independent pass.
 Write only the exact returned files and commit once signed off, never push. Never call
@@ -36,3 +36,10 @@ groups all blockers by root cause only after independent review and preserves ev
 For handoff-verify use fresh verifier-vera, inspect the full candidate plus decision and exact
 draft, check every number, evidence/claim, dependency and scope/authorization statement; write only
 the bound receipt. A blocked draft is repaired as a new numbered draft; never amend an old receipt.
+
+For v6 follow the approved retrievalControls inventory. Record matching expected failures only
+as negative-control with the planned controlId and exact recorded command/scope/exit/diagnostic;
+unexpected failures are unavailable, never evidence of missing content. For reconcile-verify,
+use a fresh Vera session in the new reconciliation worktree only, inspect both immutable pinned
+dossiers and derived proof inventory, re-observe only the failed scoped retrievals and write
+only reconciliation-review.json. Do not initialize, decide, update pinned missions or implement.

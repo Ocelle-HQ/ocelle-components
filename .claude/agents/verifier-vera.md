@@ -56,3 +56,12 @@ session) compare every statement, number and qualifier in the exact draft to the
 freshness and operator decision. Check scenario case/issue mapping, dependencies and non-authorization.
 Write only the digest-bound handoff review receipt and carry all prior unresolved IDs forward.
 Do not bless an inaccurate draft or amend prior evidence.
+
+For v6 freshness repeat exact pre-approved negative controls and record controlId and actual
+exit/capture; unexpected or unavailable content remains a blocker. In reconcile-verify read the
+two complete pinned historical dossiers via immutable Git objects, compare derived proof rows and
+actual local blob bytes, re-observe the listed exact failed channels (not full research), independently
+trace all affected claims, criterion cells, original policy and adverse evidence. Reject ambiguity,
+unrelated drift and any substantive change to the original recommendation. Write only the
+reconciliation-review.json bound to reconcile-input. Never claim the original gate passed,
+approve the separate operator decision, edit a pinned dossier, publish, or start delivery.

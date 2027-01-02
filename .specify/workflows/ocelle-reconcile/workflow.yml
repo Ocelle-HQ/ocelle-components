@@ -1,0 +1,59 @@
+schema_version: "1.0"
+workflow:
+  id: "ocelle-reconcile"
+  name: "Ocelle Evidence Reconciliation"
+  version: "1.0.0"
+  author: "Ocelle-HQ"
+  description: "Narrow read-only reconciliation of reviewed immutable research with a separate operator decision"
+requires:
+  speckit_version: ">=1.2.5"
+  integrations:
+    any: ["claude"]
+inputs:
+  integration:
+    type: string
+    default: "auto"
+steps:
+  - id: reconcile-status
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs reconcile-status"
+    output_format: json
+  - id: review-if-required
+    type: if
+    condition: "{{ steps.reconcile-status.output.data.next == 'reconcile-verify' }}"
+    then:
+      - id: reconcile-input
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs reconcile-input"
+        output_format: json
+      - id: reconcile-verify
+        command: speckit.research.step
+        integration: "{{ inputs.integration }}"
+        input:
+          args: "reconcile-verify"
+      - id: reconcile-check
+        type: shell
+        run: "node tooling/speckit/bin/research.mjs reconcile-check {{ steps.reconcile-input.output.data.head }}"
+        output_format: json
+  - id: reconciliation-reviewed
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs reconcile-require-reviewed"
+    output_format: json
+  - id: reconciliation-gate
+    type: gate
+    message: "Review the pinned original and corroborating candidate digests, independently checked equivalence, all affected claims, reproduced failures, findings and unchanged recommendation. Reviewed digest {{ steps.reconciliation-reviewed.output.data.reviewed_digest }}; acceptable: {{ steps.reconciliation-reviewed.output.data.acceptable }}. Acceptance records evidence acceptance only; the original mission remains freshness-blocked and no delivery is authorized."
+    options: [accept, decline, reject]
+    on_reject: abort
+  - id: reconciliation-decision
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs reconcile-decide {{ steps.reconciliation-reviewed.output.data.reviewed_digest }} {{ steps.reconciliation-gate.output.choice }}"
+    output_format: json
+  - id: reconciliation-complete
+    type: shell
+    run: "node tooling/speckit/bin/research.mjs reconcile-require-complete"
+    output_format: json
+outputs:
+  decision:
+    value: "{{ steps.reconciliation-complete.output.data.choice }}"
+  directory:
+    value: "{{ steps.reconciliation-complete.output.data.directory }}"

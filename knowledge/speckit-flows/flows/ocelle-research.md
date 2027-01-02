@@ -1,4 +1,4 @@
-# Ocelle Research — standalone discovery (v5)
+# Ocelle Research — standalone discovery (v6)
 
 ```mermaid
 flowchart TD
@@ -45,3 +45,17 @@ V5 additionally enforces exact source and search retrieval commands, lossless bl
 after independent assurance, approved scenario IDs mapped to planned/uncovered validation cases,
 and a separate independent review of draft handoff claims before completion. Existing v1–v4
 missions and decisions remain pinned.
+
+V6 separates expected, pre-approved observed negative retrieval controls from unavailable content.
+Material/unknown drift still stops the original decision. For eligible redundant-channel cases only,
+use a new isolated reconciliation worktree:
+```mermaid
+flowchart TD
+  A[Operator pins original and corroborating dossiers] --> B[Verify legacy candidate digests and immutable full file]
+  B --> C[Vera: independent narrow rechecks and proof receipt]
+  C --> D{Operator accepts exact reviewed digest?}
+  D -- no --> E[Reject or stop]
+  D -- yes --> F[Separate reconciliation decision]
+  F --> G[Original gate remains blocked; separate authorization for next validation]
+```
+Existing research manifests remain unchanged.

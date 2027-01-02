@@ -35,13 +35,14 @@ the operator explicitly requests that action. Issue authorship does not replace 
 **Research:** `ocelle-research` ([protocol](research-protocol.md), [flow](../../knowledge/speckit-flows/flows/ocelle-research.md)) is a standalone discovery mission, not plan-stage research. In a separate operator-initialized `research/<slug>` worktree, use `specify workflow run ocelle-research` or `/ocelle-research`. V2 adds an independent Timmy methodology challenge before operator approval, preserved source/search/probe captures, evidence-bound alternative and lifecycle matrices, and a final independent Vera reconciliation against current sources and searches. Material or unknown drift stops decisions; adoption requires passing mandatory criteria, supported feasibility and resolved lifecycle obligations for the selected alternative. The human still approves methodology and decides adopt/pilot/defer/decline; mandatory blockers cannot be waived at the review cap. Accepted research can draft an ADR/issue handoff, not publish or enter delivery. Cross-product research belongs in the docs repo once the portable package is installed. V3 adds explicit operator scope/exclusions, required baseline/contrary/prior-art discovery,
 two-sided outcome controls and same-level comparable alternatives with composition review.
 V4 binds individual scope items, executable admission policy before approval, stable previous-round evidence and alternatives, and the generated citation inventory into the research gate; historical v1–v4 dossiers retain their contracts.
-V5 adds exact source/search retrieval provenance, lossless root-cause remediation groups, approved scenario-to-validation-case traceability, and a separate independent digest-bound handoff review before completion. No draft author can approve their own handoff; revisions are append-only and defer/decline still ends with decision only.
+V5 adds exact source/search retrieval provenance, lossless root-cause remediation groups, approved scenario-to-validation-case traceability, and a separate independent digest-bound handoff review before completion. No draft author can approve their own handoff; revisions are append-only and defer/decline still ends with decision only. V6 distinguishes approved observed negative retrieval controls from unavailable content searches; a separate `ocelle-reconcile` workflow records an independently verified, human-approved reconciliation of pinned redundant-channel evidence without changing either historical gate. Existing v1–v5 dossiers remain pinned.
 
 Install/update the standalone research package (source and installed copies are committed):
 
 ```bash
 specify extension add --dev tooling/speckit/extensions/research
 specify workflow add --dev tooling/speckit/workflows/ocelle-research
+specify workflow add --dev tooling/speckit/workflows/ocelle-reconcile
 node --test tooling/speckit/test/research.test.mjs
 ```
 

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory, validateMethodV5, validateStreamV5, validateEvidenceV5, validateBlockerGroups, validateHandoffReview } from '../bin/research.mjs';
+import { run, validateStream, validateEvidence, validateExperiments, validateReview, validateMethodV2, validateMethodChallenge, validateStreamV2, validateEvidenceV2, validateFreshness, researchDecisionPolicy, validateMethodV4, validateStreamV4, validateEvidenceV4, renderResearchInventory, validateResearchInventory, validateMethodV5, validateStreamV5, validateEvidenceV5, validateBlockerGroups, validateHandoffReview, validateMethodV6, validateRetrievalControls } from '../bin/research.mjs';
 
 const make=()=>{
   const cwd=realpathSync(mkdtempSync(join(tmpdir(),'ocelle-research-test-')));
@@ -128,12 +128,12 @@ test('native wiring and source/installed/generated parity, no delivery dispatch'
   assert.ok(source.indexOf('require-ready')<source.indexOf('id: operator-decision'));
   assert.ok(source.indexOf('id: methodology-gate')<source.indexOf('approve-methodology'));
   assert.ok(!source.includes('workflow: "ocelle-sdd"')&&!source.includes('workflow: "ocelle-implement"'));
-  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'5.0.0');
+  assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-research'].version,'6.0.0');
   assert.ok(source.includes("steps.methodology-check.output.data.next == 'methodology-challenge'"));
   assert.ok(!source.includes('output.data.version == 2'));
   assert.ok(source.includes("steps.handoff-check.output.data.next == 'handoff-verify'"));
   assert.ok(source.indexOf('check handoff-verify')<source.indexOf('require-complete'));
-  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'5.0.0');
+  assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.version,'6.0.0');
   assert.equal(JSON.parse(file('.specify/extensions/.registry')).extensions.research.manifest_hash,'sha256:'+createHash('sha256').update(file('tooling/speckit/extensions/research/extension.yml')).digest('hex'));
   assert.deepEqual(JSON.parse(file('.specify/extensions/.registry')).extensions.research.registered_commands.claude,['speckit.research.step']);
 });
@@ -378,8 +378,9 @@ const evidence5=streams=>({...evidence4(streams),validationCases:[case5('SCEN-00
 const challenge5=()=>({...challenge4(),coverage:[...challenge4().coverage,...['validation-scenarios','SCEN-001','SCEN-002'].map(id=>({id,checked:'specific check: '+id}))]});
 const grouped=[{primary:'1/FRESH-001',members:['1/FRESH-001','1/VERIFY-001'],reason:'Same capture defect independently found',remedy:'Capture exact source once'}];
 const handoffFinding={id:'HANDOFF-001',severity:'blocking',target:'claim-and-number-fidelity',finding:'inverted 18 missing coverage mappings',evidence:'Reviewed capture states 18 unmapped; draft states 18 mapped',remedy:'Correct numerical interpretation in next draft'};
+const initV5=f=>{f.commit({'knowledge/research/fixture/mission.json':{schema:'ocelle-research-mission/v5',branch:'research/fixture',slug:'fixture',base:f.git('rev-parse','HEAD'),question:'Research capability and validation cases'}});assert.equal(f.r('status').version,5);};
 function readyMethod5(f){
-  assert.equal(f.r('init','Research capability, propose lost ack and partial result validation cases').version,5);
+  initV5(f);
   f.role('scope',scopeV4);f.role('methodology',method5());
   const m=f.role('methodology-challenge',challenge5());assert.deepEqual(m.validation_scenarios.map(x=>x.id),['SCEN-001','SCEN-002']);
   f.r('approve-methodology',m.method_digest);f.r('begin-round');
@@ -418,7 +419,7 @@ test('v5 methodology requires explicit validation disposition and approved fault
    const y=structuredClone(m);mutate(y);assert.throws(()=>validateMethodV5(y,scopeV4));
  }
  const na={...m,validationScope:m.validationScope.map(x=>({...x,disposition:'not-applicable'})),validationScenarios:[]};validateMethodV5(na,scopeV4);
- const f=make();try{f.r('init','Future conformance scenario list');f.role('scope',scopeV4);f.role('methodology',m);assert.throws(()=>f.role('methodology-challenge',challenge4()),/inventory/);}finally{f.close();}
+ const f=make();try{initV5(f);f.role('scope',scopeV4);f.role('methodology',m);assert.throws(()=>f.role('methodology-challenge',challenge4()),/inventory/);}finally{f.close();}
 });
 test('v5 case coverage prevents a missing partial result scenario, cross-scope claim and non-discriminating controls',()=>{
  const streams=streams4(),e=evidence5(streams),m=method5();
@@ -469,4 +470,135 @@ test('v5 handoff review rejects stale digest, missing coverage or prior disposit
    const y=structuredClone(review);mutate(y);assert.throws(()=>validateHandoffReview(y,input,inventory,prior));
  }
  const f=make();try{readyMethod5(f);const streams=streams4();round5(f,streams,evidence5(streams));const ready=fresh5(f,streams);f.r('decide',ready.candidate_digest,'defer');assert.equal(f.r('require-complete').decision,'defer');assert.throws(()=>f.r('input','handoff-verify'),/expected complete/);}finally{f.close();}
+});
+
+const diagnostic='curl: (22) The requested URL returned error: 404';
+const failureRaw='404'+diagnostic+'\n';
+const controlCommand='curl -fsS https://raw.githubusercontent.com/x/y/'+ 'a'.repeat(40)+'/file';
+const controlScope='Anonymous access to known pinned private resource, NOT its contents';
+const method6=()=>({...method5(),retrievalControls:[{id:'CTRL-001',stream:'gather-a',question:'Q-001',scopeItems:scopeIds,command:controlCommand,scope:controlScope,expectedExitCode:22,expectedDiagnostic:diagnostic,reason:'Reproduce known unavailable anonymous channel; source bytes verified separately'}]});
+const streams6=()=>{
+ const streams=streams4();
+ streams[0].searches.push({...streams[0].searches[0],...cap(failureRaw),id:'A-SEARCH-004',command:controlCommand,scope:controlScope,status:'negative-control',exitCode:22,controlId:'CTRL-001',limits:'Evidence of access failure only'});
+ return streams;
+};
+const challenge6=()=>({...challenge5(),coverage:[...challenge5().coverage,...['retrieval-controls','CTRL-001'].map(id=>({id,checked:'specific check: '+id}))]});
+function freshFor(streams,version=6){
+ const receipt=freshRecord();
+ receipt.sources=streams.flatMap(s=>s.sources.map(x=>({id:x.id,url:x.recheck.url,ref:x.recheck.ref,revision:x.revision,impact:'unchanged',comparison:'verified pinned content through authorized channel',claims:['C-001'],capture:cap(x.capture.raw)})));
+ receipt.searches=streams.flatMap(s=>s.searches.map(x=>({id:x.id,command:x.command,scope:x.scope,impact:x.status==='unavailable'?'unknown':'unchanged',comparison:'repeated exact scoped attempt',claims:x.status==='unavailable'?['C-001']:[],exitCode:x.exitCode,...(x.controlId===undefined?{}:{controlId:x.controlId}),capture:{...cap(x.raw),command:x.command,scope:x.scope}})));
+ receipt.checkedAt=new Date().toISOString();return receipt;
+}
+test('v6 pre-approved negative retrieval controls are exact and do not masquerade as observations',()=>{
+ const m=method6(),streams=streams6();validateMethodV6(m,scopeV4);validateRetrievalControls(streams[0],m);validateRetrievalControls(streams[1],m);
+ validateStreamV2(streams[0],['Q-001'],6);assert.throws(()=>validateStreamV2(streams[0],['Q-001'],5),/invalid value/);
+ for(const mutate of [s=>delete s.searches[3].controlId,s=>s.searches[3].command+=' --retry 1',s=>s.searches[3].scope='different',s=>s.searches[3].exitCode=28,s=>s.searches[3].raw='Network timeout',s=>s.searches[3].status='observed',s=>s.searches.pop(),s=>s.searches[3].scopeItems=['SCOPE-001']]){
+   const y=structuredClone(streams[0]);mutate(y);assert.throws(()=>validateRetrievalControls(y,m));
+ }
+ const m2=structuredClone(m);m2.retrievalControls[0].expectedExitCode=1;assert.throws(()=>validateMethodV6(m2,scopeV4),/non-success/);
+ const m3=structuredClone(m);m3.retrievalControls[0].expectedDiagnostic='404';assert.throws(()=>validateMethodV6(m3,scopeV4),/generic/);
+ const evidence=evidence5(streams);evidence.claims[0].absence=true;evidence.claims[0].searches=['A-SEARCH-004'];assert.throws(()=>validateEvidenceV2(evidence,['Q-001'],m,streams),/absence claim/);
+});
+test('v6 repeat of exact approved negative control passes; unexpected error, drift or ordinary missing search blocks',()=>{
+ const m=method6(),streams=streams6(),r={...freshFor(streams),role:'freshness',input_digest:'d'};
+ assert.deepEqual(validateFreshness(r,'d',streams,['C-001'],m,6).blocked,[]);
+ const control=r.searches.find(x=>x.controlId);
+ for(const mutate of [x=>x.exitCode=28,x=>delete x.controlId,x=>x.capture.command+=' -v',x=>{x.capture.raw='404 on unrelated endpoint';x.capture.sha256=sha256(x.capture.raw);},x=>{x.capture.raw=failureRaw+'different';x.capture.sha256=sha256(x.capture.raw);}]) {
+   const y=structuredClone(r);mutate(y.searches.find(x=>x.controlId));assert.throws(()=>validateFreshness(y,'d',streams,['C-001'],m,6));
+ }
+ const drift=structuredClone(r);drift.searches.find(x=>x.controlId).impact='material';assert.deepEqual(validateFreshness(drift,'d',streams,['C-001'],m,6).blocked,[control.id]);
+ const unexpected=structuredClone(streams);const x=unexpected[0].searches[3];x.status='unavailable';x.exitCode=28;x.raw='network timeout';x.sha256=sha256(x.raw);validateRetrievalControls(unexpected[0],m);
+ const failed={...freshFor(unexpected),role:'freshness',input_digest:'d'};assert.deepEqual(validateFreshness(failed,'d',unexpected,['C-001'],m,6).blocked,[x.id]);
+ const ordinary=streams4();ordinary[0].searches[0].status='unavailable';ordinary[0].searches[0].exitCode=22;ordinary[0].searches[0].limits='missing content';const unknown={...freshFor(ordinary),role:'freshness',input_digest:'d'};
+ assert.deepEqual(validateFreshness(unknown,'d',ordinary,['C-001'],m,6).blocked,[ordinary[0].searches[0].id]);
+ const forged=structuredClone(unknown);forged.searches[0].impact='non-material';forged.searches[0].exitCode=0;assert.throws(()=>validateFreshness(forged,'d',ordinary,['C-001'],m,6),/unavailable evidence stays blocked/);
+});
+test('v6 full mission reaches decision with reproduced negative control while keeping ordinary source proof',()=>{
+ const f=make();try{
+   assert.equal(f.r('init','Research negative access control, not private content absence').version,6);
+   f.role('scope',scopeV4);f.role('methodology',method6());const m=f.role('methodology-challenge',challenge6());
+   assert.deepEqual(m.retrieval_controls.map(x=>x.id),['CTRL-001']);f.r('approve-methodology',m.method_digest);f.r('begin-round');
+   const streams=streams6(),e=evidence5(streams);e.claims[0].searches=['A-SEARCH-004','A-SEARCH-001'];
+   const s=round5(f,streams,e);assert.equal(s.next,'freshness');assert.ok(s.review_inventory.includes('CTRL-001'));
+   const ready=f.role('freshness',freshFor(streams));assert.equal(ready.next,'decision');assert.deepEqual(ready.freshness_blockers,[]);
+   f.r('decide',ready.candidate_digest,'defer');assert.equal(f.r('require-complete').decision,'defer');
+ }finally{f.close();}
+});
+
+function pinnedBlocked(f,slug,base,corroboration=false,material=false){
+ f.git('switch','-qc','research/'+slug,base);
+ f.commit({['knowledge/research/'+slug+'/mission.json']:{schema:'ocelle-research-mission/v'+(corroboration?4:3),branch:'research/'+slug,slug,base,question:'Read pinned brief and verify redundant anonymous retrieval'}});
+ f.role('scope',corroboration?scopeV4:scopeV3);f.role('methodology',corroboration?method4():methodV3);const method=f.role('methodology-challenge',corroboration?challenge4():challengeV3());f.r('approve-methodology',method.method_digest);f.r('begin-round');
+ const streams=corroboration?streams4():['A','B'].map(streamV3),url='https://github.com/x/y/blob/'+base+'/production.ts',rawUrl='https://raw.githubusercontent.com/x/y/'+base+'/production.ts';
+ for(const s of streams){
+   Object.assign(s.sources[0],{url,revision:base,locator:'entire production.ts',capture:{...cap('existing'),kind:'excerpt'}});
+ }
+ const add=(s,p,command)=>s.searches.push({...s.searches[0],...cap(failureRaw),id:p+'-SEARCH-004',command,scope:'Anonymous read of immutable full file',status:'unavailable',exitCode:22,limits:'anonymous unavailable; authorized content captured elsewhere'});
+ const command='curl -fsS '+rawUrl;
+ add(streams[1],'B',command);
+ if(corroboration)add(streams[0],'A',command+' 2>&1');
+ const e=corroboration?evidence4(streams):evidenceV3();e.claims[0].searches=['A-SEARCH-001','B-SEARCH-004',...(corroboration?['A-SEARCH-004']:[])];
+ if(corroboration)round5(f,streams,e);
+ else {f.role('gather-a',streams[0]);f.role('gather-b',streams[1]);f.role('probe',experiments4);f.role('synthesize',e,'# Pinned report');review3(f,e);}
+ const fresh=freshFor(streams);if(material)fresh.sources[0].impact='material';
+ // Historical v4 unknown rows did not have to repeat structured exitCode.
+ if(corroboration)for(const x of fresh.searches.filter(s=>s.impact==='unknown'))delete x.exitCode;
+ const state=f.role('freshness',fresh);assert.equal(state.next,'freshness-blocked');assert.equal(state.reviews_ready,true);
+ return {slug,revision:state.head,candidateDigest:state.candidate_digest};
+}
+const pinArgs=(p,q)=>[p.slug,p.revision,p.candidateDigest,q.slug,q.revision,q.candidateDigest,'Accept reviewed evidence only if immutable redundant channel is proven'];
+function reviewReconciliation(f,mutate=x=>x){
+ const i=f.r('reconcile-input');
+ const receipt={schema:'ocelle-research-reconciliation-review/v1',role:'reconcile-verify',input_digest:i.input_digest,reviewer:'verifier-vera',complete:true,
+ coverage:i.inventory.map(id=>({id,checked:'Independently checked pinned evidence, original gate and authorized bytes: '+id})),
+ proofs:i.proofs.map(x=>({...x,diagnostic,noUniqueEvidence:true,reason:'No unique content contribution; same full file at SHA via independent authorized reads',limitations:'Anonymous access remains unavailable'})),
+ rechecks:i.rechecks.map(x=>({id:x.id,exitCode:x.exitCode,capture:{...cap(failureRaw),command:x.command,scope:x.scope}})),
+ checkedAt:new Date().toISOString(),recommendationUnchanged:true,decisionReason:'Original recommendation remains policy admissible; no changes to any criterion',findings:[]};
+ mutate(receipt);
+ f.commit({[i.files[0]]:receipt});
+ return f.r('reconcile-check',i.head);
+}
+test('formal reconciliation reads historical v3/v4 commits at exact pins, records separate human acceptance and preserves original gate',()=>{
+ const f=make();try{
+   f.git('remote','add','origin','https://github.com/x/y.git');
+   const base=f.git('rev-parse','main'),original=pinnedBlocked(f,'original',base),corroborating=pinnedBlocked(f,'corroborating',base,true);
+   const pinHead=f.git('rev-parse','research/original');
+   f.git('switch','-qc','research/reconciliation',base);
+   assert.throws(()=>f.r('reconcile-init',...pinArgs({...original,candidateDigest:'0'.repeat(64)},corroborating)),/digest mismatch/);
+   const s=f.r('reconcile-init',...pinArgs(original,corroborating));assert.equal(s.next,'reconcile-verify');assert.equal(s.original_gate,'freshness-blocked');
+   assert.equal(s.proofs[0].sha256,sha256('existing'));assert.equal(s.rechecks.length,3);assert.throws(()=>f.r('reconcile-require-reviewed'),/not complete/);assert.throws(()=>f.r('reconcile-decide','0'.repeat(64),'accept'),/reviewed digest/);
+   const verified=reviewReconciliation(f);assert.equal(verified.next,'reconcile-decision');assert.equal(verified.acceptable,true);assert.equal(f.r('reconcile-require-reviewed').reviewed_digest,verified.reviewed_digest);
+   assert.throws(()=>f.r('reconcile-decide','0'.repeat(64),'accept'),/reviewed digest/);
+   const accepted=f.r('reconcile-decide',verified.reviewed_digest,'accept');assert.equal(accepted.choice,'accept');assert.equal(accepted.original_gate,'freshness-blocked');
+   assert.equal(f.r('reconcile-require-complete').recommendation,'adopt');
+   assert.equal(f.git('rev-parse','research/original'),pinHead);assert.equal(f.git('rev-parse','research/corroborating'),corroborating.revision);
+   assert.deepEqual(f.git('diff','--name-only',base,'HEAD').split('\n'),[
+     'knowledge/research/reconciliation/reconciliation-decision.json','knowledge/research/reconciliation/reconciliation-review.json','knowledge/research/reconciliation/reconciliation.json']);
+   f.git('switch','research/original');assert.equal(f.r('status').next,'freshness-blocked');assert.throws(()=>f.r('require-ready'),/not ready/);
+   f.git('switch','-qc','research/reject-unsupported',base);f.r('reconcile-init',...pinArgs(original,corroborating));
+   const negative=reviewReconciliation(f,r=>{r.recommendationUnchanged=false;r.proofs[0].noUniqueEvidence=false;r.findings=[{id:'RECON-001',severity:'blocking',target:'criteria-and-policy',finding:'Changed requirement',evidence:'comparison',remedy:'New targeted research'}];});
+   assert.equal(negative.acceptable,false);assert.throws(()=>f.r('reconcile-decide',negative.reviewed_digest,'accept'),/unresolved/);
+   assert.equal(f.r('reconcile-decide',negative.reviewed_digest,'reject').choice,'reject');
+   f.git('switch','-qc','research/missing-recheck',base);f.r('reconcile-init',...pinArgs(original,corroborating));
+   assert.throws(()=>reviewReconciliation(f,r=>r.rechecks.pop()),/reproduced failure inventory/);
+ }finally{f.close();}
+});
+test('reconciliation cannot waive material/source freshness drift',()=>{
+ const f=make();try{
+   f.git('remote','add','origin','https://github.com/x/y.git');
+   const base=f.git('rev-parse','main'),original=pinnedBlocked(f,'original',base,false,true),corroborating=pinnedBlocked(f,'corroborating',base,true);
+   f.git('switch','-qc','research/reconciliation',base);
+   assert.throws(()=>f.r('reconcile-init',...pinArgs(original,corroborating)),/material drift, missing source/);
+ }finally{f.close();}
+});
+
+test('native reconciliation wiring keeps an independent receipt and separate human decision',()=>{
+ const file=p=>readFileSync(new URL('../../../'+p,import.meta.url),'utf8');
+ const source=file('tooling/speckit/workflows/ocelle-reconcile/workflow.yml');
+ assert.equal(source,file('.specify/workflows/ocelle-reconcile/workflow.yml'));
+ assert.ok(source.indexOf('reconcile-check')<source.indexOf('reconcile-require-reviewed'));
+ assert.ok(source.indexOf('id: reconciliation-gate')<source.indexOf('reconcile-decide'));
+ assert.ok(source.includes('reconcile-require-complete')&&!source.includes('ocelle-implement'));
+ assert.ok(file('.claude/skills/speckit-research-step/SKILL.md').includes('reconcile-input'));
+ assert.equal(JSON.parse(file('.specify/workflows/workflow-registry.json')).workflows['ocelle-reconcile'].version,'1.0.0');
 });

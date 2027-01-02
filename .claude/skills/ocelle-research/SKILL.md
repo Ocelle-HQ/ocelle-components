@@ -10,7 +10,8 @@ user-invocable: true
 Standalone research, not a software delivery mission. Read tooling/speckit/research-protocol.md.
 Run only in an operator-initialized research/<slug> worktree. Do not create/switch branches or touch
 .specify/feature.json. To initialize, show the operator the protocol's worktree and init commands.
-Run `node tooling/speckit/bin/research.mjs status`. Stop on any nonzero exit; no repair by weakening
+For an initialized reconciliation ledger (reconciliation.json, not mission.json), follow the
+separate reconciliation procedure below. Otherwise run `node tooling/speckit/bin/research.mjs status`. Stop on any nonzero exit; no repair by weakening
 the checker or rewriting receipts. For each status.next:
 
 - scope, methodology, methodology-challenge, gather-a, gather-b, probe, synthesize, fresh, architecture, testing, verify,
@@ -36,7 +37,8 @@ the checker or rewriting receipts. For each status.next:
   findings and next steps; when the last completed round is a positive multiple of three, ask operator to approve another batch (including on resume)
   or stop. Never accept unresolved blockers. Prior rounds stay intact.
 - freshness-blocked: stop; report material or unknown drift and ask operator whether to start a new
-  mission from the updated baseline. Never overwrite pinned evidence or issue a decision.
+  mission from the updated baseline, or use narrow reconciliation if the independent proofs satisfy
+  the v6 eligibility rules. Never overwrite pinned evidence or issue an original decision.
 - decision: run `research.mjs require-ready`, show report, unknowns, alternatives, review receipts,
   freshness reconciliation, selected alternative, adoption eligibility and digest. Ask operator to personally run decide with exact digest and choice. No agent writes
   this decision. Pause until status advances. If freshness expired, stop; do not overwrite the receipt.
@@ -57,3 +59,19 @@ For v5 show validation_scope and validation_scenarios at methodology approval an
 Require the generated scenario/case inventory; do not treat a research plan as executed evidence.
 Use the final handoff_file and handoff_review paths; require-complete fails while any handoff blocker
 stands. Historical manifests retain their original contract; never retrofit them.
+
+For v6 present retrieval_controls to the operator at the methodology gate; require independent
+challenge coverage of each exact expected negative result. Do not whitelist a failing exit or
+infer missing content from inaccessible channels. Neither ordinary unavailable evidence nor a
+changed/unexpected control may be treated as a successful search.
+
+### Separate reconciliation (new worktree, operator-init only)
+Run research.mjs reconcile-status. If next=reconcile-verify, get reconcile-input and delegate
+to fresh verifier-vera, only the listed receipt and immutable inputs, then reconcile-check
+<prior-head>. No other role, no extra research rounds, no delivery. When next=reconcile-decision
+run reconcile-require-reviewed, show complete proof rows, findings, original and corroborating
+digests, earliest freshness expiry, unchanged recommendation and reviewed_digest. Ask operator
+to personally run reconcile-decide <reviewed_digest> accept|reject. Do not call it as an agent.
+Only if status.next=complete run reconcile-require-complete and report the separate receipt.
+If proof does not qualify or has expired, stop; use a new narrow research mission if authorized.
+Do not pull new workflow machinery into an existing research branch or change any prior receipt.
