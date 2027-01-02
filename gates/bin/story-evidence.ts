@@ -238,9 +238,13 @@ export async function replayStoryWorker(root: string, inputPath: string, outputP
   const input = readJson(inputPath) as WorkerInput;
   // Runner-only env must not leak into the vitest workers: checkReplayPhase reads
   // process.env.OCELLE_STORY_FULL_CI and the forced-lineage branch provokes git calls the
-  // suite's strict doubles reject. Capture the flag for the diagnostic, then scrub it.
+  // suite's strict doubles reject, and Spec Kit's feature resolution honours the
+  // SPECIFY_FEATURE_* overrides, which would redirect the suite's temporary-repository
+  // story scripts out of their fixtures. Capture the flag for the diagnostic, then scrub.
   const fullCI = process.env.OCELLE_STORY_FULL_CI === "1";
   delete process.env.OCELLE_STORY_FULL_CI;
+  delete process.env.SPECIFY_FEATURE_DIRECTORY;
+  delete process.env.SPECIFY_FEATURE_NO_PERSIST;
   const result = await runVitest(root, async (context) => {
     const specs = await context.globTestSpecifications();
     const inventory = specs.map((spec) => ({ ...testFile(root, spec), spec }));
