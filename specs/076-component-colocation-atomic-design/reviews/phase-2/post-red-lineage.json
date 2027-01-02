@@ -46,6 +46,14 @@
       "blob": "eab6536abcd3c4320b48859195e3cce4673cfbc1"
     },
     {
+      "path": "gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/.specify/extensions/story/story-config.yml",
+      "blob": "c34e6a921056e2556ff501dfb335599297f3f87b"
+    },
+    {
+      "path": "gates/test/fixtures/plants-root/gates/plants/config-copies/pass-equal-copies/tree/tooling/speckit/extensions/story/story-config.yml",
+      "blob": "c34e6a921056e2556ff501dfb335599297f3f87b"
+    },
+    {
       "path": "gates/test/integration/story-legacy-replay.test.ts",
       "blob": "f643b295376777aeb030acd075753dea75b5227d"
     },
